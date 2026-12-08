@@ -57,7 +57,7 @@ export default {
       const impact = ease((phase - 0.60) / 0.28)
       const fade = 1 - clamp((phase - 0.82) / 0.16)
 
-      const headX = -46 + travel * 80
+      const headX = -30 + travel * 64
       const headY = -6 + Math.sin(phase * tau * 1.2) * 2
       const strength = appear * Math.max(0, fade)
 

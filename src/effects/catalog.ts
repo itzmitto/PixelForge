@@ -1,3 +1,6 @@
+import { cryostasisLockPreview } from './authored/ice/cryostasis-lock.ts'
+import { soulTetherPreview } from './authored/shadow/soul-tether.ts'
+import { sunsteelComboPreview } from './authored/holy/sunsteel-combo.ts'
 import { authored } from './authored.generated.ts'
 import { aureateAegisPreview } from './authored/holy/aureate-aegis.ts'
 import type { RasterEffect } from '../engine/program.ts'
@@ -156,6 +159,10 @@ for (const [id, previewId, name] of previewPairs) {
   hiddenPreviews.add(previewId)
 }
 previewVariants.set('aureate-aegis', aureateAegisPreview)
+// Character Techniques v1: optional previews
+previewVariants.set('cryostasis-lock', cryostasisLockPreview)
+previewVariants.set('soul-tether', soulTetherPreview)
+previewVariants.set('sunsteel-combo', sunsteelComboPreview)
 export const effects: readonly Effect[] = catalogEntries
   .filter(item => !hiddenPreviews.has(item.id))
   .map(item => canonicalEntries.get(item.id) ?? item)
