@@ -41,3 +41,15 @@ Exporteer een `AuthoredEffect` als default export uit `src/effects/authored/<cat
 PixelForge had al deterministische fase-renderers, gehele Canvas 2D-rechthoeken en een zichtbaarheidsgestuurde klok. Die functies dragen de bestaande collectie. De nieuwe engine deelt een software-rasterizer tussen browser en CLI, bewaart kleur als premultiplied RGBA en houdt additieve RGB apart. Stateful effecten gebruiken een vaste stap van 1/120 seconde. De sprite-export mengt licht in de transparante RGBA-uitvoer; licht en kleur blijven apart beschikbaar in de rasterizer.
 
 De PNG-encoder is overgenomen uit PixelFX en valt onder de meegeleverde MIT-licentie. Het overige nieuwe effect- en enginewerk is in PixelForge geschreven. [Licentie](PIXELFX-LICENSE) · [Attributie](NOTICE.md)
+
+## Blue Fire-studies
+
+De concepten zijn A (compacte geestvlam), B (hoge arcane krul) en C (brede bovennatuurlijke inferno). De lokale contactbladen staan in `records/blue-fire-studies/round-0/` tot en met `round-3/`. Iedere ronde bevat twaalf fasen per ontwerp.
+
+| Ronde | A | B | C |
+| --- | --- | --- | --- |
+| 1 | Voet verbreed en zijtongen dichter bij de kern gezet | Tweede tong ingekort voor een duidelijkere hoofdkrul | Symmetrie aan de voet doorbroken |
+| 2 | Kleine vierde tong toegevoegd en de witte kern verkleind | Tegengesteld krullende tong gaf het silhouet open ruimte | De hoge zijtong verplaatst en de rooklagen versterkt |
+| 3 | Langer, steviger hoofdsilhouet met een kleine cyan keten van zijtongen | Open krul verder vrijgemaakt en palet koeler gemaakt | Brede massa behouden, vonkendichtheid teruggebracht |
+
+A ging naar de catalogus omdat het brandpunt op 1× het best leesbaar blijft en de losse sintels een eigen ritme houden. `node tools/blue-fire-studies.mjs` rendert de drie eindversies opnieuw. De drie eerdere reeksen zijn lokale snapshots van de toenmalige rastercode.
