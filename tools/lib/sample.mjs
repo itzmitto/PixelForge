@@ -2,8 +2,8 @@ import { FPS } from '../../src/engine/pixels.ts'
 import { Painter, Raster } from '../../src/engine/painter.ts'
 import { createRasterRenderer } from '../../src/engine/program.ts'
 
-export function sampler(effect) {
-  if ('program' in effect) return createRasterRenderer(effect)
+export function sampler(effect, presentation = {}) {
+  if ('program' in effect) return createRasterRenderer(effect, presentation)
   const raster = new Raster(effect.size)
   const painter = new Painter(raster)
   return {
@@ -15,7 +15,7 @@ export function sampler(effect) {
   }
 }
 
-export function check(effect) {
+export function check(effect, presentation = {}) {
   const { frames, size: [w, h], poster } = effect
   if (!Number.isInteger(frames) || frames < 2 || frames > FPS * 12 ||
       ![w, h].every(v => Number.isInteger(v) && v >= 8 && v <= 512) ||
@@ -23,8 +23,8 @@ export function check(effect) {
       (effect.origin && (effect.origin.length !== 2 || !effect.origin.every(Number.isInteger)))) {
     throw new Error('Invalid duration, resolution, origin or poster')
   }
-  const sequential = sampler(effect)
-  const seeking = sampler(effect)
+  const sequential = sampler(effect, presentation)
+  const seeking = sampler(effect, presentation)
   const timings = []
   const differences = []
   let previous
@@ -52,8 +52,8 @@ export function check(effect) {
     for (let x = 0; x < w; x++) edge += Number(frame[x * 4 + 3] > 4) + Number(frame[((h - 1) * w + x) * 4 + 3] > 4)
     for (let y = 1; y < h - 1; y++) edge += Number(frame[y * w * 4 + 3] > 4) + Number(frame[(y * w + w - 1) * 4 + 3] > 4)
     const other = seeking.render(frames - 1 - i).composite()
-    if (distance(other, sampler(effect).render(frames - 1 - i).composite())) throw new Error('Non-deterministic seek')
-    if (distance(frame, sampler(effect).render(i).composite())) throw new Error('Non-deterministic playback')
+    if (distance(other, sampler(effect, presentation).render(frames - 1 - i).composite())) throw new Error('Non-deterministic seek')
+    if (distance(frame, sampler(effect, presentation).render(i).composite())) throw new Error('Non-deterministic playback')
   }
   if (!visible || !differences.some(Boolean)) throw new Error('Effect must draw and animate')
   if (invalid) throw new Error(`${invalid} invalid raster coordinates`)
@@ -63,7 +63,7 @@ export function check(effect) {
     if ('program' in effect && 'draw' in effect.program) {
       const raster = new Raster(effect.size)
       const painter = new Painter(raster, effect.origin)
-      for (const layer of ['back', 'front']) effect.program.draw(painter, 1, layer, effect.palette, effect.seed)
+      for (const layer of ['back', 'front']) effect.program.draw(painter, 1, layer, effect.palette, effect.seed, presentation)
       if (raster.invalid || raster.outside || distance(raster.composite(), first) > 1 / (w * h)) {
         throw new Error('Pure loop does not return to its starting pose at duration')
       }

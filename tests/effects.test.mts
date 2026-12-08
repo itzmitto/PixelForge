@@ -141,3 +141,81 @@ test('color layers and additive light composite into transparent native pixels',
   assert.deepEqual([...raster.composite()], [0, 0, 0, 0, 21, 11, 43, 191, 0, 128, 255, 64])
   assert.deepEqual([...raster.composite(undefined, [0, 0, 0])], [0, 0, 0, 255, 16, 8, 32, 255, 0, 32, 64, 255])
 })
+
+test('three-dimensional limb lengths survive unreachable and coincident targets', async () => {
+  const { solveLimb, sub3 } = await import('../src/engine/combat.ts')
+  const { poseAt, handAt } = await import('../src/effects/combat-actor.ts')
+  const { solveKnight } = await import('../src/effects/combat-knight-rig.ts')
+  const { stance } = await import('../src/effects/move-stage.ts')
+  for (const target of [[0, 0, 0], [30, 2, 4], [2, 8, 3]] as const) {
+    const { start, joint, end } = solveLimb([0, 0, 0], target, [0, 1, 0], 10, 9)
+    assert.ok(Math.abs(Math.hypot(...sub3(joint, start)) - 10) < 1e-8)
+    assert.ok(Math.abs(Math.hypot(...sub3(end, joint)) - 9) < 1e-8)
+  }
+  const plant = { ...stance, root: stance.root + 5, backFoot: [stance.backFoot[0] - 5, -2] as const }
+  for (const time of [0, 0.21, 0.5, 0.78, 1]) {
+    const pose = poseAt([[0, stance], [1, plant, { step: [4, 0] }]], time)
+    const rig = solveKnight(pose)
+    assert.equal(pose.root + pose.backFoot[0], stance.root + stance.backFoot[0])
+    assert.equal(rig.legs[1].end[1], -2)
+    assert.deepEqual(handAt(pose), [rig.root + rig.arms[0].end[0], rig.arms[0].end[1]])
+  }
+})
+
+test('hitstop and dummy impulses replay independently and start at contact', async () => {
+  const { actionTime, impactShake } = await import('../src/engine/combat.ts')
+  const { sampleDummy } = await import('../src/effects/training-dummy.ts')
+  const arrow = { time: 1, stop: 0.13, power: 0.7, direction: [1, 0.3], at: [52, -25], kind: 'arrow' } as const
+  const hammer = { ...arrow, power: 1.4, kind: 'blunt', direction: [1, 1], ground: true } as const
+  assert.deepEqual(sampleDummy(0.99, [hammer]), sampleDummy(0.99, []))
+  assert.equal(actionTime(1.09, [hammer]), 1)
+  assert.ok(Math.abs(actionTime(1.2, [hammer]) - 1.07) < 1e-8)
+  assert.deepEqual(impactShake(0.98, [hammer]), [0, 0])
+  assert.notDeepEqual(impactShake(1.04, [hammer]), [0, 0])
+  assert.ok(sampleDummy(1, [hammer]).flash > 0)
+  assert.ok(sampleDummy(1.1, [hammer]).slide > sampleDummy(1.1, [arrow]).slide)
+  assert.ok(sampleDummy(1.1, [{ ...hammer, direction: [-1, 1] }]).slide < 0)
+  assert.deepEqual(sampleDummy(3, [hammer]), sampleDummy(3, []))
+})
+
+test('combat presentation preserves the same timeline and transparent VFX frames', async () => {
+  const { canonicalEffectId } = await import('../src/effects/catalog.ts')
+  const { spriteSheetLayout } = await import('../src/engine/sprite-export.ts')
+  assert.equal(canonicalEffectId('thunder-execution-combat'), 'thunder-execution-vfx')
+  assert.equal(canonicalEffectId('toString'), 'toString')
+  const moves = filterEffects('Moves')
+  assert.deepEqual(moves.map(move => move.id), ['bastion-charge', 'frost-javelin', 'ironwind-volley', 'vaultbreaker'])
+  for (const effect of effects) {
+    if (!('program' in effect) || !effect.characters) continue
+    const clean = createRasterRenderer(effect, { characters: false })
+    const performed = createRasterRenderer(effect, { characters: true })
+    const frame = clean.render(effect.poster).composite()
+    const acted = performed.render(effect.poster).composite()
+    assert.notDeepEqual(acted, frame, effect.id)
+    assert.deepEqual(frame, createRasterRenderer(effect).render(effect.poster).composite(), effect.id)
+    performed.render(0)
+    assert.deepEqual(acted, performed.render(effect.poster).composite(), effect.id)
+    if (!effect.loop) {
+      assert.ok(clean.render(effect.frames - 1).composite().every(value => value === 0), effect.id)
+      assert.ok(performed.render(effect.frames - 1).composite().every(value => value === 0), effect.id)
+    }
+  }
+  assert.deepEqual(spriteSheetLayout(117, 256, 160), { columns: 10, width: 2560, height: 1920 })
+})
+
+test('weapon silhouettes rasterize as distinct integer shapes around the grip', async () => {
+  const { Painter, Raster } = await import('../src/engine/painter.ts')
+  const { drawWeapon, weapons } = await import('../src/effects/combat-weapons.ts')
+  const { createHash } = await import('node:crypto')
+  const raster = new Raster([128, 128]), painter = new Painter(raster, [52, 60])
+  const silhouettes = new Set<string>()
+  for (const name of Object.keys(weapons) as (keyof typeof weapons)[]) {
+    raster.clear()
+    drawWeapon(painter, name, [0, 0], 0.32, 1)
+    assert.equal(raster.invalid + raster.outside, 0, name)
+    const alpha = raster.composite().filter((_, i) => i % 4 === 3)
+    assert.ok(alpha.some(Boolean), name)
+    silhouettes.add(createHash('sha256').update(alpha).digest('hex'))
+  }
+  assert.equal(silhouettes.size, Object.keys(weapons).length)
+})

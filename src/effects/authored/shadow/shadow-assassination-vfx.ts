@@ -1,2 +1,2 @@
 import { makeArsenal } from '../../combat-arsenal.ts'
-export default makeArsenal('shadow', false)
+export default makeArsenal('shadow')

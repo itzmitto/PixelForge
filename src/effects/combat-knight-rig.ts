@@ -1,145 +1,198 @@
-import { ink } from '../engine/painter.ts'
-import type { Painter } from '../engine/painter.ts'
+import { Painter, ink } from '../engine/painter.ts'
+import type { RGBA } from '../engine/painter.ts'
+import { add3, link, solveLimb, sub3, yaw } from '../engine/combat.ts'
+import type { Vec3 } from '../engine/combat.ts'
+import { clamp, mix } from '../engine/shapes.ts'
 import type { Pose } from './combat-actor.ts'
 
-type XY = readonly [number, number]
-type Material = 'steel' | 'darksteel' | 'leather' | 'fabric' | 'gold' | 'helm' | 'chest' | 'boot'
-type Part = { x: number; y: number; z: number; a: number; b: number; depth: number; angle: number; material: Material; squared: boolean }
-const colors = {
-  steel: ['#303745','#505d6b','#778e9c','#adbec5','#e2e8e4'],
-  darksteel: ['#1e2630','#343f4e','#516572','#7d929e','#a6b8bf'],
-  leather: ['#282229','#49363b','#71504a','#936b55','#ba9675'],
-  fabric: ['#112b36','#19434c','#28636b','#3e8b8c','#76b9ad'],
-  gold: ['#523922','#89613a','#be9253','#e6c77e','#fff0b0'],
-  helm: ['#303745','#505d6b','#778e9c','#adbec5','#e2e8e4'],
-  chest: ['#303745','#505d6b','#778e9c','#adbec5','#e2e8e4'],
-  boot: ['#232a36','#394754','#576a79','#889ca6','#becbd0'],
+const palettes = {
+  steel: ['#263144', '#3d5365', '#648394', '#a8c0c6', '#e6ebe1'],
+  soot: ['#202332', '#343749', '#4c4e60', '#667182', '#a1afb1'],
+  leather: ['#2b2026', '#513236', '#764838', '#a3654b', '#ce9570'],
+  cloth: ['#142e3d', '#184953', '#23636a', '#3b8280', '#6eb19b'],
+  brass: ['#422c29', '#704636', '#ac7546', '#e3b46c', '#ffe4a0'],
+  helm: ['#263144', '#405467', '#6c8797', '#abc0c5', '#f4eee0'],
+  plate: ['#263144', '#405467', '#648394', '#a5bcbc', '#e8ecdf'],
+  boot: ['#202737', '#3b475a', '#576c7b', '#869fa9', '#bed2cf'],
 } as const
-const black = '#131923'
-const visor = '#172831'
-const sat=(v:number)=>Math.max(0,Math.min(1,v))
-const mix=(a:number,b:number,u:number)=>a+(b-a)*u
-const mid=(a:XY,b:XY,u:number):XY=>[mix(a[0],b[0],u),mix(a[1],b[1],u)]
+type Material = keyof typeof palettes
+const tones = new Map(Object.entries(palettes).map(([m, colors]) => [m, colors.map(ink)]))
+const outline = ink('#131822'), seam = ink('#273447'), visor = ink('#172532')
+const eye = ink('#9befe0'), rivet = ink('#d9ad62'), vent = ink('#263644')
+const torsoLength = 13
+const thigh = 9.5, shin = 9.5, upper = 10.1, forearm = 10.3
+const local = (v: readonly [number, number], z = 0): Vec3 => [v[0], v[1], z]
 
-// Each armor piece is a rounded volume with its own local axes and front surface.
-// A small depth buffer resolves overlaps before a single transparent pixel is emitted.
+function skeleton(pose: Pose) {
+  const lean = pose.chest[0] - pose.hip[0]
+  const turn = 0.47 + (pose.turn ?? 0) - Math.max(-0.3, Math.min(0.35, (pose.hand[0] - 12) * 0.026))
+  const hipTurn = 0.36 + (pose.hipTurn ?? 0) - lean * 0.016
+  const pelvis: [number, number, number] = [pose.hip[0], pose.hip[1], 0]
+  const sides = [1, -1] as const
+  const ankles = [local(pose.frontFoot, 3.8), local(pose.backFoot, -3.8)]
+  const sockets = sides.map(side => yaw([0, 0.35, side * 3.9], hipTurn))
+  ankles.forEach((ankle, i) => {
+    const offset = sockets[i]
+    const horizontal = Math.hypot(pelvis[0] + offset[0] - ankle[0], offset[2] - ankle[2])
+    if (horizontal < thigh + shin - 0.35) {
+      const rise = Math.sqrt((thigh + shin - 0.35) ** 2 - horizontal ** 2)
+      pelvis[1] = Math.max(pelvis[1], ankle[1] - rise - offset[1])
+    }
+  })
+  const spine = link(pelvis, [pelvis[0] + lean, pelvis[1] + pose.chest[1] - pose.hip[1], 0], torsoLength)
+  const tilt = Math.atan2(spine[0] - pelvis[0], pelvis[1] - spine[1])
+  const neck = add3(spine, [Math.sin(tilt) * 4, -4.5, 0])
+  const nod = tilt * 0.3 + (pose.look ?? 0)
+  const head = add3(neck, [Math.sin(nod) * 4, -4.9, 0.25])
+  const shoulders = sides.map(side => add3(spine, yaw([-0.65, -0.8, side * 5.7], turn)))
+  const hands = [local(pose.hand, 4.8), local(pose.rear, pose.rearDepth ?? -4)]
+  const arms = sides.map((side, i) => {
+    const shoulder = shoulders[i]
+    const pole = i === 0 ? sub3(local(pose.elbow, 7.4), shoulder) : yaw([-2.4, 5, side * 3.7], turn)
+    return solveLimb(shoulder, hands[i], pole, upper, forearm)
+  })
+  const legs = sockets.map((socket, i) => solveLimb(add3(pelvis, socket), ankles[i], yaw([6, 1, sides[i] * 2], hipTurn), thigh, shin))
+  return { root: Math.round(pose.root), pelvis, spine, neck, head, arms, legs, turn, hipTurn, tilt, nod }
+}
+
+const rigs = new WeakMap<Pose, ReturnType<typeof skeleton>>()
+export function solveKnight(pose: Pose) {
+  let rig = rigs.get(pose)
+  if (!rig) {
+    rig = skeleton(pose)
+    rigs.set(pose, rig)
+  }
+  return rig
+}
+
+type Part = {
+  center: Vec3; rx: number; ry: number; radiusZ: number; c: number; s: number
+  depthSlope: number; material: Material; squared: boolean; turn: number
+}
+let depths = new Float32Array(0)
+let colors: (RGBA | undefined)[] = []
+
 class KnightRaster {
   parts: Part[] = []
-  volume(x:number,y:number,z:number,a:number,b:number,depth:number,angle:number,material:Material,squared=false){
-    this.parts.push({x,y,z,a,b,depth,angle,material,squared})
+
+  volume(center: Vec3, rx: number, ry: number, radiusZ: number, a: number, material: Material, squared = false, turn = 0, depthSlope = 0) {
+    this.parts.push({ center, rx, ry, radiusZ, c: Math.cos(a), s: Math.sin(a), material, squared, turn, depthSlope })
   }
-  bone(A:XY,B:XY,z:number,width:number,material:Material,extend=.8){
-    const dx=B[0]-A[0],dy=B[1]-A[1]
-    this.volume((A[0]+B[0])/2,(A[1]+B[1])/2,z,Math.max(1,Math.hypot(dx,dy)/2+extend),width,width*.82,Math.atan2(dy,dx),material,true)
+
+  bone(a: Vec3, b: Vec3, width: number, material: Material, extend = 0.7) {
+    const dx = b[0] - a[0], dy = b[1] - a[1]
+    this.volume([mix(a[0], b[0], 0.5), mix(a[1], b[1], 0.5), mix(a[2], b[2], 0.5)],
+      Math.max(1, Math.hypot(dx, dy) / 2 + extend), width, width * 0.88,
+      Math.atan2(dy, dx), material, true, 0, (b[2] - a[2]) / 2)
   }
-  render(p:Painter,root:number,opacity:number){
-    if(!this.parts.length||opacity<=0)return
-    const bounds=this.parts.map(q=>{const c=Math.cos(q.angle),s=Math.sin(q.angle);return [q.x-Math.abs(c)*q.a-Math.abs(s)*q.b,q.y-Math.abs(s)*q.a-Math.abs(c)*q.b,q.x+Math.abs(c)*q.a+Math.abs(s)*q.b,q.y+Math.abs(s)*q.a+Math.abs(c)*q.b]})
-    const left=Math.floor(Math.min(...bounds.map(b=>b[0])))-2,top=Math.floor(Math.min(...bounds.map(b=>b[1])))-2
-    const w=Math.ceil(Math.max(...bounds.map(b=>b[2])))-left+3,h=Math.ceil(Math.max(...bounds.map(b=>b[3])))-top+3
-    const depths=new Float32Array(w*h);depths.fill(-Infinity)
-    const pixels:Array<string|undefined>=new Array(w*h)
-    for(let i=0;i<this.parts.length;i++){
-      const q=this.parts[i],c=Math.cos(q.angle),s=Math.sin(q.angle),b=bounds[i]
-      for(let y=Math.ceil(b[1]);y<=Math.floor(b[3]);y++)for(let x=Math.ceil(b[0]);x<=Math.floor(b[2]);x++){
-        const dx=x-q.x,dy=y-q.y,u=(dx*c+dy*s)/q.a,v=(-dx*s+dy*c)/q.b
-        const d=q.squared ? Math.abs(u)**4+Math.abs(v)**4 : u*u+v*v
-        if(d>1)continue
-        const nz=Math.sqrt(Math.max(0,1-d)),z=q.z+nz*q.depth,idx=(y-top)*w+x-left
-        if(z<depths[idx])continue
-        // The highlight is quantized to a few metal tones, not a smooth gradient.
-        const nx=u*c-v*s,ny=u*s+v*c
-        const light=sat(.30+(-nx*.35-ny*.48+nz*.54)*.82)
-        let tone=Math.min(4,Math.floor(light*5))
-        const mat=q.material
-        let custom:string|undefined
-        if(mat==='helm'){
-          // Visor slit, cheek seam, brow ridge and a narrow bright reflection.
-          if(dy>=-1.6&&dy<=.2&&dx>=-1&&dx<=6&&d<.94)custom=visor
-          if(dy>=-1.3&&dy<-.2&&dx>=2&&dx<=4)custom='#86d6c9'
-          if(dy>=1.8&&dy<=3&&dx>0&&d<.85)tone=Math.max(0,tone-1)
-          if(dx<-2&&dy>0&&dy<3&&d<.82)custom='#455563'
-          if(dy<-3&&dx>-4&&dx<2&&d<.87)tone=4
-          if(dx>2&&dy>2.5&&d<.90&&Math.round(dy)%2===0)custom='#202b36'
-        }else if(mat==='chest'){
-          // Breastplate ridges and a small brass clasp; the lower edge is recessed.
-          if(v>.45&&v<.62)tone=Math.max(0,tone-2)
-          if(Math.abs(u)<.1&&Math.abs(v)<.62)tone=Math.max(3,tone)
-          if(Math.abs(u-.27)<.12&&Math.abs(v+.17)<.16)custom='#d5ad66'
-        }else if(mat==='steel'&&q.squared){
-          if(Math.abs(u)>.71&&Math.abs(u)<.84&&Math.abs(v)<.88)tone=Math.max(0,tone-1)
-          if(v<-.48&&v>-.70&&Math.abs(u)<.66)tone=Math.min(4,tone+1)
-        }else if(mat==='fabric'){
-          if(Math.sin(u*11+v*5)>.74)tone=Math.max(0,tone-1)
-        }else if(mat==='boot'&&u>.3&&v<.05){tone=Math.min(4,tone+1)}
-        depths[idx]=z;pixels[idx]=custom??colors[mat][tone]
+
+  render(p: Painter, root: number, opacity: number, attachments: readonly { grip: Vec3; draw?: (p: Painter) => void }[]) {
+    const bounds = this.parts.map(({ center: [x, y], c, s, rx, ry }) => {
+      const w = Math.abs(c) * rx + Math.abs(s) * ry, h = Math.abs(s) * rx + Math.abs(c) * ry
+      return [Math.ceil(x - w), Math.ceil(y - h), Math.floor(x + w), Math.floor(y + h)]
+    })
+    const left = Math.min(...bounds.map(b => b[0])) - 1, top = Math.min(...bounds.map(b => b[1])) - 1
+    const w = Math.max(...bounds.map(b => b[2])) - left + 2, h = Math.max(...bounds.map(b => b[3])) - top + 2
+    const length = w * h
+    if (depths.length < length) {
+      depths = new Float32Array(length)
+      colors = new Array(length)
+    }
+    depths.fill(-Infinity, 0, length)
+    colors.fill(undefined, 0, length)
+    for (const [i, part] of this.parts.entries()) {
+      const { center: [cx, cy, cz], c, s, rx, ry, radiusZ, depthSlope, material, squared, turn } = part
+      const palette = tones.get(material)!
+      const [x0, y0, x1, y1] = bounds[i]
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const dx = x - cx, dy = y - cy, u = (dx * c + dy * s) / rx, v = (dy * c - dx * s) / ry
+        const d = squared ? u ** 4 + v ** 4 : u * u + v * v
+        if (d > 1) continue
+        const nz = Math.sqrt(1 - d), z = cz + nz * radiusZ + u * depthSlope + turn * u * 1.9
+        const index = (y - top) * w + x - left
+        if (z < depths[index]) continue
+        const nx = u * c - v * s, ny = u * s + v * c
+        let tone = Math.min(4, Math.floor(clamp(0.23 + (-nx * 0.46 - ny * 0.51 + nz * 0.53) * 0.94) * 5))
+        let color: RGBA | undefined
+        if (material === 'helm') {
+          const face = u + turn * 0.36
+          if (v > -0.22 && v < 0.12 && face > -0.24 && d < 0.95) color = visor
+          if (v > -0.17 && v < 0.03 && face > 0.32 && face < 0.63) color = eye
+          if (v > 0.29 && face > 0.36 && d < 0.82 && (y & 1) === 0) color = vent
+          if (v < -0.51 && Math.abs(face + 0.22) < 0.43 && d < 0.86) tone = 4
+        } else if (material === 'plate') {
+          const ridge = u - turn * 0.44
+          if (v > 0.39 + Math.abs(ridge) * 0.25) tone = Math.max(0, tone - 1)
+          if (Math.abs(ridge + 0.27) < 0.13 && v < 0.48) tone = Math.max(3, tone)
+          if (Math.abs(u + 0.60) < 0.12 && Math.abs(v + 0.32) < 0.16) color = rivet
+        } else if (material === 'steel' && squared && v < -0.45 && v > -0.68 && Math.abs(u) < 0.76) {
+          tone = Math.min(4, tone + 1)
+        } else if (material === 'cloth' && Math.sin(u * 7 + v * 8) > 0.63) {
+          tone = Math.max(0, tone - 1)
+        } else if (material === 'boot' && u > 0.25 && v < 0) {
+          tone = Math.min(4, tone + 1)
+        }
+        depths[index] = z
+        colors[index] = color ?? palette[tone]
       }
     }
-    const ox=Math.round(root)
-    // Exterior ink follows the actual silhouette, including gaps between limbs.
-    const outline=ink(black)
-    for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
-      const i=y*w+x
-      if(!pixels[i]&&(pixels[i-1]||pixels[i+1]||pixels[i-w]||pixels[i+w]))p.plot(left+x+ox,top+y,outline,opacity)
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, color = colors[i]
+      const overlap = depths[i - 1] > depths[i] + 4.1 || depths[i - w] > depths[i] + 4.1
+      if (color) p.plot(left + root + x, top + y, overlap ? seam : color, opacity)
+      else if ((x > 0 && colors[i - 1]) || (x + 1 < w && colors[i + 1]) || colors[i - w] || (y + 1 < h && colors[i + w])) {
+        p.plot(left + root + x, top + y, outline, opacity)
+      }
     }
-    for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
-      const i=y*w+x,col=pixels[i];if(!col)continue
-      // Darken the recessed side where a foreground plate occludes another.
-      const lip=depths[i-1]>depths[i]+4||depths[i-w]>depths[i]+4
-      p.plot(left+x+ox,top+y,ink(lip?'#283442':col),opacity)
-    }
+    for (const { grip, draw } of attachments) draw?.(new class extends Painter {
+      override plot(x: number, y: number, color: RGBA, alpha?: number) {
+        const i = x - root - left, j = y - top
+        if (i < 0 || j < 0 || i >= w || j >= h || depths[j * w + i] <= grip[2] + 0.9) p.plot(x, y, color, alpha)
+      }
+    }(p.raster, p.origin))
   }
 }
 
-/** A two-dimensional, pose-compatible knight rendered as depth-sorted armor volumes.
- * Joint endpoints remain authored by the attack timeline; magic and weapons stay attached.
- */
-export function renderKnight(p:Painter,pose:Pose,time:number,opacity:number){
-  if(opacity<=0)return
-  const r=new KnightRaster(),[hx,hy]=pose.hip,[cx,cy]=pose.chest
-  const lean=cx-hx,tilt=Math.atan2(cy-hy,cx-hx)+Math.PI/2
-  const angle=tilt
-  const backHip:XY=[hx-3,hy],frontHip:XY=[hx+3,hy]
-  const backKnee:XY=[(hx+pose.backFoot[0])/2-3,(hy+pose.backFoot[1])/2]
-  const frontKnee:XY=[(hx+pose.frontFoot[0])/2+4,(hy+pose.frontFoot[1])/2]
-  const farShoulder:XY=[cx-4,cy-1],nearShoulder:XY=[cx+3,cy]
-  const farElbow:XY=mid(farShoulder,pose.rear,.55)
-  // Layered scarf and cape panels. They follow the hips and trail the chest.
-  const flutter=Math.sin(time*7)*1.5,tip:XY=[-13-lean*.55,-9+flutter]
-  r.bone([cx-5,cy-3],[hx-8,hy+3],-8,4,'fabric',1.8)
-  r.bone([hx-7,hy],tip,-8,3.8,'fabric',1.2)
-  r.bone([cx-5,cy],[tip[0]-2,tip[1]-2],-9,3.7,'fabric',1)
-  // Dark rear limbs and separate armor joints.
-  r.bone(backHip,backKnee,-3.7,2.7,'darksteel')
-  r.volume(...backKnee,-3.3,2.6,2.6,2,0,'darksteel')
-  r.bone(backKnee,pose.backFoot,-3,2.1,'darksteel')
-  r.volume(pose.backFoot[0]+1,pose.backFoot[1]-.5,-2.5,3.7,1.3,2,0,'boot',true)
-  r.bone(farShoulder,farElbow,-3.2,2.6,'darksteel')
-  r.bone(farElbow,pose.rear,-2.8,2,'darksteel')
-  r.volume(...pose.rear,-2.5,1.7,1.7,1.5,0,'leather')
-  // Torso, fauld, chest and neck use distinct volumes, not a single flat polygon.
-  r.volume(hx,hy-2,0,5.6,3.8,3.5,angle,'darksteel',true)
-  r.bone([cx,cy-1],[hx,hy-3],.3,4.7,'darksteel',1)
-  r.volume(cx,cy-1,.8,6.6,5.9,4.9,angle,'chest',true)
-  r.volume(hx,hy-1,2.8,5.5,1.4,2.4,angle,'leather',true)
-  r.volume(hx+1,hy-1,5,1.6,1.3,1,angle,'gold',true)
-  r.volume(cx-1,cy-6,1,4,1.9,3,angle,'fabric',true)
-  // Near leg, knee guard, articulated shin and toe.
-  r.bone(frontHip,frontKnee,3,2.8,'steel')
-  r.volume(...frontKnee,4,2.8,2.5,2.5,0,'steel',true)
-  r.bone(frontKnee,pose.frontFoot,3.4,2.2,'steel')
-  r.volume(pose.frontFoot[0]+1.2,pose.frontFoot[1]-.6,4,3.7,1.4,2.1,0,'boot',true)
-  // Helmet: rounded crown, separate dark neck guard, visor and cheek plate.
-  r.volume(cx,cy-9,1.4,4.6,3.0,3.3,angle,'darksteel',true)
-  r.volume(cx+.3,cy-13.1,2,6.4,5.6,4.8,angle*.35,'helm',true)
-  r.volume(cx-3.6,cy-16,3,2.1,2.5,2,angle*.35,'steel')
-  // Near shoulder, upper arm, elbow cop, gauntlet. The hand is exactly the original anchor.
-  r.bone(nearShoulder,pose.elbow,4.1,2.65,'steel')
-  r.volume(nearShoulder[0]+.5,nearShoulder[1]-.9,5.1,3.8,3.2,3.5,angle,'steel',true)
-  r.volume(...pose.elbow,4.8,2.6,2.4,2.3,0,'darksteel')
-  r.bone(pose.elbow,pose.hand,5.1,2.15,'steel')
-  const cuff=mid(pose.elbow,pose.hand,.75)
-  r.volume(...cuff,5.6,1.7,2.25,1.8,Math.atan2(pose.hand[1]-pose.elbow[1],pose.hand[0]-pose.elbow[0]),'darksteel',true)
-  r.volume(...pose.hand,6.2,1.8,1.7,1.6,0,'steel',true)
-  r.render(p,pose.root,opacity)
+export function renderKnight(p: Painter, pose: Pose, time: number, opacity: number, weapon?: (p: Painter) => void, offhand?: (p: Painter) => void) {
+  if (opacity <= 0) return
+  const { root, pelvis, spine, neck, head, arms, legs, turn, hipTurn, tilt, nod } = solveKnight(pose)
+  const r = new KnightRaster()
+  const sail = Math.sin(time * 8) * 1.8 + Math.sin(time * 15) * 0.65
+  const momentum = Math.max(-6, Math.min(9, spine[0] - pelvis[0]))
+  const capeTop = add3(spine, [-4.3, -3.6, -6.9])
+  const capeMid = add3(pelvis, [-7 - momentum * 0.32, -2, -7.5])
+  const hem = add3(pelvis, [-11 - momentum * 0.76, 11 - Math.abs(momentum) * 0.53 + sail, -8.7])
+  r.bone(capeTop, capeMid, 4.6, 'cloth', 2)
+  r.bone(capeMid, hem, 4.5, 'cloth', 0.4)
+  r.bone(add3(capeTop, [1.6, 0, 0.6]), add3(hem, [2.4, -1, 0.9]), 2.8, 'cloth')
+
+  for (const [i, leg] of legs.entries()) {
+    const material = i === 0 ? 'steel' : 'soot'
+    r.bone(leg.start, leg.joint, 2.85, material)
+    r.volume(leg.joint, 2.55, 2.4, 2.45, tilt, material, true)
+    r.bone(leg.joint, leg.end, 2.05, material)
+    r.volume(add3(leg.end, yaw([1.5, 0.15, 0], hipTurn)), 3.7, 1.25, 1.95, 0, 'boot', true)
+  }
+  r.bone(pelvis, spine, 4.2, 'soot')
+  r.volume(add3(pelvis, [0, -0.6, 0]), 5.65, 3.65, 4, tilt * 0.38, 'soot', true, hipTurn)
+  r.volume(add3(pelvis, [0.2, -1.35, 3]), 5.9, 1.25, 1.75, tilt * 0.4, 'leather', true, hipTurn)
+  r.volume(add3(pelvis, [1.1, -1.2, 4.9]), 1.65, 1.15, 0.85, tilt * 0.4, 'brass', true)
+  r.volume(add3(spine, [0, 1.55, 0.5]), 5.55 + Math.abs(Math.sin(turn)) * 1.5, 6.7, 4.25, tilt, 'plate', true, turn)
+  r.bone(spine, neck, 2.8, 'soot')
+  r.volume(add3(neck, [-0.25, 1, 1.6]), 4.15, 1.55, 3.5, tilt, 'cloth', true)
+  r.volume(add3(head, [0.8, 2.15, 0.55]), 4.9, 3.35, 3.6, nod, 'helm', true, turn * 0.42)
+  r.volume(add3(head, [-0.55, -0.7, 0.33]), 5.05, 4.25, 4, nod, 'helm', false, turn * 0.42)
+  r.volume(add3(head, [-3.6, -1.2, 3.45]), 1.05, 2.85, 0.75, nod, 'steel', true)
+  r.volume(add3(head, [-3.6, 1.25, 3.9]), 0.85, 0.75, 0.68, nod, 'brass')
+
+  for (const [i, arm] of arms.entries()) {
+    const material = i === 0 ? 'steel' : 'soot'
+    r.bone(arm.start, arm.joint, 2.5, material)
+    r.volume(add3(arm.start, [-0.15, -0.65, 0]), 3.75, 2.8, 3.35, tilt - 0.31, material, true)
+    r.volume(add3(arm.start, [-0.65, 1.25, 1.5]), 2.7, 1.05, 2.2, tilt - 0.32, 'brass', true)
+    r.volume(arm.joint, 2.1, 2.05, 1.9, 0, 'soot')
+    r.bone(arm.joint, arm.end, 1.98, material)
+    r.volume(arm.end, 1.95, 1.8, 1.95, 0, material, true)
+  }
+  r.render(p, root, opacity, [{ grip: arms[1].end, draw: offhand }, { grip: arms[0].end, draw: weapon }])
 }

@@ -1,15 +1,9 @@
-import { aegisRipostePreview } from './authored/holy/aegis-riposte.ts'
-import { cinderGreatbladePreview } from './authored/fire/cinder-greatblade.ts'
-import { tempestCrosscutPreview } from './authored/wind/tempest-crosscut.ts'
-import { cryostasisLockPreview } from './authored/ice/cryostasis-lock.ts'
-import { soulTetherPreview } from './authored/shadow/soul-tether.ts'
-import { sunsteelComboPreview } from './authored/holy/sunsteel-combo.ts'
+import { fireball } from './fireball-combat.ts'
 import { authored } from './authored.generated.ts'
-import { aureateAegisPreview } from './authored/holy/aureate-aegis.ts'
 import type { RasterEffect } from '../engine/program.ts'
 import { fitArt, FPS } from '../engine/pixels.ts'
 import type { DrawEffect, Palette, Resolution } from '../engine/pixels.ts'
-import { explosion, fireball, firestorm, pillar, tornado } from './fire.ts'
+import { explosion, firestorm, pillar, tornado } from './fire.ts'
 import { arcane, chain, lightningBeam, orb, portal, strike, thunderstorm } from './energy.ts'
 import { blizzard, frozenOrb, iceSpike, nova, shards } from './ice.ts'
 import { breath, flameWave, groundExplosion, inferno, meteor } from './pyro.ts'
@@ -18,7 +12,7 @@ import { aquaBeam, tidalWave, waterBlast, waterVortex } from './water.ts'
 import { airBurst, airTornado, windSlash } from './wind.ts'
 import { arcaneCircle, darkSlash, divineBeam, holyExplosion, magicMissile, manaExplosion, voidExplosion } from './magic.ts'
 
-export const elements = ['Fire', 'Lightning', 'Ice', 'Water', 'Earth', 'Wind', 'Arcane', 'Shadow', 'Holy', 'Explosions', 'Poison', 'Blood', 'Cosmic', 'Nature'] as const
+export const elements = ['Moves', 'Fire', 'Lightning', 'Ice', 'Water', 'Earth', 'Wind', 'Arcane', 'Shadow', 'Holy', 'Explosions', 'Poison', 'Blood', 'Cosmic', 'Nature'] as const
 export const tags = ['Projectiles', 'Melee', 'Impacts', 'Portals', 'Character Effects'] as const
 export const categories = [...elements, ...tags] as const
 export type Element = typeof elements[number]
@@ -26,6 +20,7 @@ export type Category = typeof categories[number]
 export type Filter = 'All Effects' | Category
 
 export const descriptions: Record<Filter, string> = {
+  Moves: 'Complete weapon attacks and character combat animations.',
   'All Effects': 'Elemental spells, impacts and projectiles for 2D games.',
   Fire: 'Ember trails, flame columns and rolling waves of heat.',
   Lightning: 'Forked strikes, unstable charges and sustained arcs.',
@@ -48,7 +43,7 @@ export const descriptions: Record<Filter, string> = {
   'Character Effects': 'Persistent fields and charges that can follow a sprite.',
 }
 
-const palettes = {
+export const palettes = {
   fire: ['#30202d', '#793128', '#d44826', '#ff8736', '#ffd26a', '#fff6cc'],
   electric: ['#222342', '#3755a0', '#567df7', '#82bfff', '#bbecff', '#f8fdff'],
   ice: ['#15313f', '#23577c', '#359cc9', '#77dcf2', '#b8f5fb', '#f4ffff'],
@@ -94,7 +89,7 @@ function define(
 }
 
 const catalogEntries: readonly Effect[] = [
-  define('fireball', 'Fireball', 'Fire', ['Projectiles'], 'A molten projectile with a white-hot core, a ragged flame trail, and drifting embers.', 1.2, 0.53, small, 1, palettes.fire, fitArt(fireball, legacy)),
+  fireball,
   define('fire-tornado', 'Fire Tornado', 'Fire', ['Wind'], 'A twisting column of flame that lifts sparks and smoke from a scorched ground ring.', 2.4, 0.25, standard, 1, palettes.fire, fitArt(tornado, legacy), true),
   define('firestorm', 'Firestorm', 'Fire', ['Projectiles', 'Impacts'], 'A staggered volley of meteors that break into sparks and smoke on impact.', 2.6, 0.32, panorama, 2, palettes.fire, firestorm, true),
   define('flame-pillar', 'Flame Pillar', 'Fire', ['Impacts'], 'A ground flash erupts into a narrow column of layered flame before cooling to embers.', 1.8, 0.37, standard, 1, palettes.fire, fitArt(pillar, legacy)),
@@ -137,45 +132,17 @@ const catalogEntries: readonly Effect[] = [
   ...authored,
 ]
 
-// Unified combat previews v1
-// Keep the original VFX IDs stable for exports and saved selections.
-const previewPairs = [
-  ['rune-breaker-volley', 'rune-breaker-combat', 'Rune Breaker'],
-  ['shadow-assassination-vfx', 'shadow-assassination-combat', 'Shadow Assassination'],
-  ['thunder-execution-vfx', 'thunder-execution-combat', 'Thunder Execution'],
-  ['divine-protection-vfx', 'divine-protection-combat', 'Divine Protection'],
-] as const
-const previewVariants = new Map<string, Effect>()
-const canonicalEntries = new Map<string, Effect>()
-const hiddenPreviews = new Set<string>()
-for (const [id, previewId, name] of previewPairs) {
-  const base = catalogEntries.find(item => item.id === id)
-  const preview = catalogEntries.find(item => item.id === previewId)
-  if (!base || !preview) continue
-  // Do not combine incompatible or incomplete local variants.
-  if (base.category !== preview.category || base.frames !== preview.frames ||
-      base.loop !== preview.loop || base.size.some((v, i) => v !== preview.size[i])) continue
-  const tags = [...new Set([...base.tags, ...preview.tags])]
-  const description = base.description.replace(/ VFX only, without characters\.$/, '')
-  canonicalEntries.set(id, { ...base, name, tags, description })
-  previewVariants.set(id, { ...preview, id, name, tags, description })
-  hiddenPreviews.add(previewId)
-}
-previewVariants.set('aureate-aegis', aureateAegisPreview)
-// Sword Combat: optional previews
-previewVariants.set('aegis-riposte', aegisRipostePreview)
-previewVariants.set('cinder-greatblade', cinderGreatbladePreview)
-previewVariants.set('tempest-crosscut', tempestCrosscutPreview)
-// Character Techniques v1: optional previews
-previewVariants.set('cryostasis-lock', cryostasisLockPreview)
-previewVariants.set('soul-tether', soulTetherPreview)
-previewVariants.set('sunsteel-combo', sunsteelComboPreview)
-export const effects: readonly Effect[] = catalogEntries
-  .filter(item => !hiddenPreviews.has(item.id))
-  .map(item => canonicalEntries.get(item.id) ?? item)
+export const effects = catalogEntries
 
-export function combatPreviewFor(effect: Effect): Effect | undefined {
-  return previewVariants.get(effect.id)
+const aliases: Readonly<Record<string, string>> = {
+  'rune-breaker-combat': 'rune-breaker-volley',
+  'shadow-assassination-combat': 'shadow-assassination-vfx',
+  'thunder-execution-combat': 'thunder-execution-vfx',
+  'divine-protection-combat': 'divine-protection-vfx',
+}
+
+export function canonicalEffectId(id: string) {
+  return Object.hasOwn(aliases, id) ? aliases[id] : id
 }
 
 export const featured = effects[1]

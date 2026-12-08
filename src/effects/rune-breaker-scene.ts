@@ -1,8 +1,12 @@
 import { ink, seeded } from '../engine/painter.ts'
 import type { Painter } from '../engine/painter.ts'
 import type { AuthoredEffect } from './catalog.ts'
-import { drawCaster, drawSentinel, handAt, poseAt, poly, stroke } from './combat-actor.ts'
+import { drawCaster, handAt, poseAt, poly, stroke } from './combat-actor.ts'
 import type { Pose, PoseKey } from './combat-actor.ts'
+
+import { actionTime, impactShake } from '../engine/combat.ts'
+import { drawTrainingDummy, drawTargetShadow } from './training-dummy.ts'
+import type { Contact } from './training-dummy.ts'
 
 type XY=readonly [number,number]
 const sat=(n:number)=>Math.max(0,Math.min(1,n))
@@ -19,12 +23,11 @@ const keys:readonly PoseKey[]=[[0,ready],[.22,ready],[.67,wind],[.83,wind],[.94,
 const launches=[.94,1.2,1.46]
 const durations=[.64,.63,.66]
 const hits=launches.map((t,i)=>t+durations[i])
+const contacts: readonly Contact[] = hits.map((time,i)=>({time,stop:2/30,at:[68,-24],kind:'arcane',power:.73+i*.10,direction:[1,i===1?-.35:.42]}))
 const arcs=[-42,17,-24]
 const fragments=Array.from({length:3},()=>Array.from({length:48},()=>({angle:rng()*TAU,speed:14+rng()*62,life:.27+rng()*.52,size:rng(),delay:rng()*.07,spin:rng()*TAU})))
 const dust=Array.from({length:35},()=>({a:rng()*TAU,r:rng(),v:rng(),phase:rng()}))
 const trailMotes=Array.from({length:3},()=>Array.from({length:34},()=>({u:rng(),offset:rng()*2-1,w:rng(),age:rng()})))
-// Freeze the entire performed move for two source frames at each hit, not the wall clock.
-function actionTime(real:number){let delay=0;for(const hit of hits){const at=hit+delay;if(real<at)break;if(real<at+2/30)return hit;delay+=2/30}return real-delay}
 function path(i:number,u:number):XY{
   const [x,y]=handAt(poseAt(keys,launches[i]));const v=sat(u)
   const bend=Math.sin(Math.PI*v)
@@ -106,28 +109,25 @@ function impact(p:Painter,i:number,t:number,c:readonly string[],back:boolean){
   // A segmented expanding arc, not a full circular overlay.
   if(age<.32){const radius=6+age*43;for(let j=0;j<52;j++){const a=j/52*TAU;if(Math.sin(j*2.7+i)<-.45)continue;plot(p,x+Math.cos(a)*radius,y+Math.sin(a)*radius*.85,c[j%4?3:4],f*.68)}}
 }
-export function makeRuneBreaker(combat:boolean):AuthoredEffect{
+export function makeRuneBreaker():AuthoredEffect{
   return {
-    id:combat?'rune-breaker-combat':'rune-breaker-volley',name:combat?'Rune Breaker Combat':'Rune Breaker Volley',category:'Arcane',tags:combat?['Character Effects','Projectiles','Impacts']:['Projectiles','Impacts'],
-    description:combat?'An armored runecaster performs a three-bolt attack against a bronze training sentinel.':'Three individually curved arcane bolts charge, travel and break into luminous fragments. Transparent effect only.',
+    id:'rune-breaker-volley',name:'Rune Breaker',category:'Arcane',tags:['Character Effects','Projectiles','Impacts'],
+    description:'Three individually curved arcane bolts charge, travel and break into luminous fragments.',
+    characters:true,cameraShake:phase=>impactShake(phase*4.2,contacts),
     size:[256,144],origin:[128,110],seed,span:2,frames:126,poster:43,loop:false,palette:['#1b183c','#3d347b','#6655c9','#9397f5','#9deaff','#f4ffff'],
-    program:{draw(p,phase,layer,c){
+    program:{draw(p,phase,layer,c,_seed,presentation){
       if(phase>=125/126)return
-      const real=phase*4.2,t=actionTime(real),back=layer==='back'
+      const real=phase*4.2,t=actionTime(real,contacts),back=layer==='back',combat=presentation.characters===true
       const pose=poseAt(keys,t), [hx,hy]=handAt(pose)
       const actorAlpha=smooth(real/.16)*fade(real,3.8,4.14)
       const charge=smooth((t-.18)/.5)*fade(t,.86,.98)
-      const flash=Math.max(...hits.map(h=>t>=h?Math.exp(-(t-h)*17):0))
-      const push=hits.reduce((sum,h)=>{const a=t-h;return sum+(a>=0&&a<.45?(Math.cos(a*18)*.65+.35)*Math.exp(-a*8)*7:0)},0)
       if(back){
-        if(combat){
-          for(const [x,r] of [[pose.root,15],[68,19]] as const)p.ellipse(x,2,r,3,(X,Y,d)=>plot(p,X,Y,'#10121c',actorAlpha*(1-d)*.6))
-        }
+        if(combat){drawTargetShadow(p,pose.root,actorAlpha);drawTargetShadow(p,68,actorAlpha)}
         if(charge>0)p.glow(hx,hy,21,21,[104,151,255],charge*.45)
         for(let i=0;i<3;i++){projectile(p,i,t,c,true);impact(p,i,t,c,true)}
         return
       }
-      if(combat){drawCaster(p,pose,t,actorAlpha);drawSentinel(p,68,push,flash,actorAlpha)}
+      if(combat){drawCaster(p,pose,t,actorAlpha);drawTrainingDummy(p,68,t,contacts,actorAlpha)}
       if(charge>0){
         for(const s of dust){const age=(t*.9+s.phase)%1, a=s.a+age*1.6,r=(5+22*(1-age))*s.r;plot(p,hx+Math.cos(a)*r,hy+Math.sin(a)*r,c[s.v>.65?4:2],charge*Math.sin(Math.PI*age))}
         p.ellipse(hx,hy,2+5*charge,2+5*charge,(X,Y,d)=>{const a=Math.atan2(Y-hy,X-hx),noise=Math.sin(a*5+t*18)*.12;if(d>.86+noise)return;plot(p,X,Y,c[d<.17?5:d<.42?4:d<.72?3:2],charge)})

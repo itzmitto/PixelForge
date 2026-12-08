@@ -10,27 +10,6 @@ export function flame(ctx: PixelContext, x: number, y: number, rx: number, ry: n
   cluster(ctx, x + rx * 0.32, y - 1, rx * 0.25, ry * 0.32, p[5], seed + 97)
 }
 
-export const fireball: DrawEffect = (ctx, t, p) => {
-  const x = 26 + Math.min(t / 0.82, 1) * 54
-  const y = 44 - Math.sin(t * Math.PI) * 6
-  const strength = Math.min(1, 0.32 + t * 9, (1 - t) * 7)
-  const tick = Math.floor(t * 45)
-  for (let i = 0; i < 27; i++) {
-    const shift = (noise(i * 19) + t * (1 + i % 3 * 0.4)) % 1
-    const px = x - shift * 55 * strength
-    const py = y + (noise(i * 61) - 0.5) * (8 + 23 * shift) + Math.sin(i + t * 15) * 3
-    if (i % 3 === 0) plume(ctx, px, py, 1 + shift * 4, 1 + shift * 3, shift * 0.75, p, i)
-    line(ctx, [px - 2 - shift * 4, py + 1], [px, py], 1, p[i % 3 + 1])
-    pixel(ctx, px + 1, py, 1, p[i % 3 + 3])
-  }
-  for (let i = 9; i >= 0; i--) {
-    const lift = Math.sin(i * 0.72 + t * 15) * i * 0.47
-    flame(ctx, x - i * 3.2 * strength, y + lift, (12 - i * 0.89) * strength, (9 - i * 0.72) * strength, p, tick + i * 129)
-  }
-  if (strength > 0.35) gleam(ctx, x + 7, y - 2, strength * 5, p)
-  burst(ctx, x - 7, y, (t * 2) % 1, 26, p, 16, 163)
-}
-
 export const tornado: DrawEffect = (ctx, t, p) => {
   const time = t * TAU
   const cx = 55

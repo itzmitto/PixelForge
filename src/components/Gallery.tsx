@@ -1,7 +1,7 @@
 import { Heart, Play, SearchX } from 'lucide-react'
 import { descriptions, duration, effects, elements, featured } from '../effects/catalog.ts'
 import type { Effect, Filter } from '../effects/catalog.ts'
-import { EffectCanvas } from './EffectCanvas.tsx'
+import { combatStageStyle, EffectCanvas } from './EffectCanvas.tsx'
 import { categoryIcons } from './icons.ts'
 
 export function Feature({ animate, onOpen }: { animate: boolean; onOpen: (effect: Effect) => void }) {
@@ -64,8 +64,8 @@ export function Gallery({ category, title, shown, favorites, animate, onlyFavori
               return (
                 <article className="effect-card" data-span={effect.span} data-effect={effect.id} key={effect.id}>
                   <button className="card-open" aria-label={'Inspect ' + effect.name} onClick={() => onOpen(effect)}>
-                    <div className="card-stage">
-                      <EffectCanvas effect={effect} playing={animate} gallery />
+                    <div className="card-stage" data-combat={effect.category === 'Moves' || undefined} style={effect.category === 'Moves' ? combatStageStyle(effect) : undefined}>
+                      <EffectCanvas effect={effect} characters={effect.category === 'Moves'} playing={animate} gallery />
                       <span className="preview-icon"><Play size={13} fill="currentColor" /></span>
                     </div>
                     <div className="card-info">

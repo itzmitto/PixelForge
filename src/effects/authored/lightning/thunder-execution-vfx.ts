@@ -1,2 +1,2 @@
 import { makeArsenal } from '../../combat-arsenal.ts'
-export default makeArsenal('thunder', false)
+export default makeArsenal('thunder')

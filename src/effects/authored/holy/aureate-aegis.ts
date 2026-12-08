@@ -11,14 +11,14 @@ const clamp = (v:number) => Math.max(0, Math.min(1,v))
 const radius = 36
 const cy = -25
 
-function makeAegis(character:boolean): AuthoredEffect {
+function makeAegis(): AuthoredEffect {
   return {
     id: 'aureate-aegis', name: 'Aureate Aegis', category: 'Holy',
     tags: ['Character Effects'],
     description: 'A luminous golden ward surrounds its caster, with flowing inscriptions, a sweeping reflection and orbiting sparks.',
     size: [128,112], origin: [64,90], span: 2, frames: 120, poster: 34, loop: true, seed,
     palette: ['#30211b','#805124','#bb832f','#e9b64d','#ffe49a','#fffce4'],
-    program: { draw(p, phase, layer, c) {
+    characters: true, program: { draw(p, phase, layer, c, _seed, presentation) {
       const u = phase % 1, t = u*tau
       const front = layer === 'front'
       const r = radius + .65*Math.sin(2*t)
@@ -34,7 +34,7 @@ function makeAegis(character:boolean): AuthoredEffect {
           px(Math.cos(a)*25,Math.sin(a)*6,3,.52)
           if(j%8<3)px(Math.cos(a)*21,Math.sin(a)*5,4,.65)
         }
-      } else if (character) {
+      } else if (presentation.characters) {
         const cel = Math.floor(u*48+1e-8)/48*tau
         const crouch = 1+.8*Math.cos(cel*2)
         const pose:Pose={root:0,hip:[-1,-17+crouch],chest:[-2,-30+crouch],elbow:[6,-24+crouch],hand:[13,-27+crouch],rear:[7,-19+crouch],frontFoot:[10,-2],backFoot:[-10,-2]}
@@ -92,5 +92,4 @@ function makeAegis(character:boolean): AuthoredEffect {
     }},
   }
 }
-export const aureateAegisPreview = makeAegis(true)
-export default makeAegis(false)
+export default makeAegis()

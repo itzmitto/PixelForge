@@ -11,7 +11,7 @@ const nameOf = id => id.split('-').map(word => word[0].toUpperCase() + word.slic
 
 try {
   generateCatalog()
-  const { effects, elements, categories } = await import('../src/effects/catalog.ts')
+  const { effects, elements, categories, canonicalEffectId } = await import('../src/effects/catalog.ts')
   const ids = new Set()
   for (const effect of effects) {
     if (!slug.test(effect.id) || ids.has(effect.id)) throw new Error(`Invalid or duplicate ID: ${effect.id}`)
@@ -27,7 +27,7 @@ try {
     if (parts.length !== 2 || !parts.every(part => slug.test(part))) throw new Error('Expected category/effect-id')
     const category = elements.find(item => key(item) === folder)
     if (!category) throw new Error(`Unknown primary category: ${folder}`)
-    const allowed = command === 'new' ? ['--loop'] : command === 'render' ? ['--gif', '--mp4', '--all'] : []
+    const allowed = command === 'new' ? ['--loop'] : command === 'render' ? ['--gif', '--mp4', '--all', '--characters'] : command === 'check' ? ['--characters'] : []
     if (flags.some(flag => !allowed.includes(flag))) throw new Error(`Supported flags: ${allowed.join(', ')}`)
     if (command === 'new') {
       if (ids.has(id)) throw new Error(`Effect ID already exists: ${id}`)
@@ -39,12 +39,14 @@ try {
       generateCatalog()
       console.log(file)
     } else {
-      const effect = effects.find(item => item.id === id && item.category === category)
+      const effect = effects.find(item => item.id === canonicalEffectId(id) && item.category === category)
       if (!effect) throw new Error(`Unknown effect: ${reference}`)
-      if (command === 'check') console.log(`${reference}: ${check(effect)}`)
+      const characters = flags.includes('--characters')
+      if (characters && !effect.characters) throw new Error('This effect has no character layer')
+      if (command === 'check') console.log(`${reference}: ${check(effect, { characters })}`)
       else if (command === 'render') {
-        const renderer = sampler(effect)
-        const output = join(root, 'records', folder, id)
+        const renderer = sampler(effect, { characters })
+        const output = join(root, 'records', folder, effect.id + (characters ? '-characters' : ''))
         record(effect, i => renderer.render(i).composite(), output, flags)
         console.log(output)
       } else throw new Error(`Unknown command: ${command}`)

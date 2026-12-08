@@ -19,6 +19,7 @@ export const categoryIcons = {
   Nature: Leaf,
   Projectiles: Crosshair,
   Melee: Swords,
+  Moves: Swords,
   Impacts: CircleDot,
   Portals: Orbit,
   'Character Effects': UserRound,

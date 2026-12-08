@@ -15,6 +15,8 @@ Laat `--loop` weg voor een eenmalige animatie. Het commando maakt een werkend Ty
 
 Onder `records/<categorie>/<id>/` staan `frames/` met transparante PNG's op native resolutie, `contact.png` met 2× opgeschaalde pixels op een donkere ondergrond, `sprites.png` met transparante frames en `sprites.json` met frameposities, timing en oorsprong. GIF en MP4 staan in dezelfde map. PNG bewaart de volledige alfa van rook en licht. GIF heeft binaire transparantie en MP4 wordt als videovoorbeeld zonder alfakanaal weggeschreven. De map `records/` wordt genegeerd door Git.
 
+Voor effecten met personages voegt `--characters` de acteur, het trainingsdoel en hun schaduwen aan de export toe. Gebruik die vlag ook met `effect:check` om de volledige scène te valideren. De uitvoer krijgt een mapnaam met `-characters`. In de inspector maakt **Download sprite sheet** een transparant PNG-atlas met het actuele palet en de stand van **Show character**.
+
 ## Ontwerp en timing
 
 1. Beschrijf het silhouet, het gedrag en het brandpunt in één zin. Schets varianten met een andere massa, richting en timing. Kies een vorm die ook op 1× leesbaar is.

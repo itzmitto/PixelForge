@@ -4,7 +4,11 @@ import { Painter, Raster } from './painter.ts'
 
 export const SIM_HZ = 120
 export type Layer = 'back' | 'front'
-type Draw = (p: Painter, phase: number, layer: Layer, palette: Palette, seed: number) => void
+export interface Presentation {
+  characters?: boolean
+  palette?: Palette
+}
+type Draw = (p: Painter, phase: number, layer: Layer, palette: Palette, seed: number, presentation: Presentation) => void
 
 export interface Simulation {
   step(dt: number): void
@@ -21,17 +25,19 @@ export interface RasterEffect {
   origin: Point
   seed: number
   program: Program
+  characters?: boolean
+  cameraShake?(phase: number): Point
 }
 
-export function createRasterRenderer(effect: RasterEffect) {
-  const { size, palette, origin, program, seed } = effect
-  const raster = new Raster(size)
-  const painter = new Painter(raster, origin)
+export function createRasterRenderer(effect: RasterEffect, presentation: Presentation = {}, sharedRaster?: () => Raster) {
+  const { origin, program, seed } = effect
+  const palette = presentation.palette ?? effect.palette
+  const localRaster = sharedRaster ? undefined : new Raster(effect.size)
+  const localPainter = localRaster && new Painter(localRaster, origin)
   let sim: Simulation | undefined
   let step = 0
 
   return {
-    raster,
     render(index: number, layers: readonly Layer[] = ['back', 'front']) {
       if (!Number.isSafeInteger(index) || index < 0) throw new RangeError('Expected a nonnegative frame index')
       const frame = effect.loop ? index % effect.frames : Math.min(index, effect.frames)
@@ -46,11 +52,13 @@ export function createRasterRenderer(effect: RasterEffect) {
           step++
         }
       }
+      const raster = sharedRaster?.() ?? localRaster!
+      const painter = localPainter ?? new Painter(raster, origin)
       raster.clear()
       for (const layer of layers) {
         const phase = frame / effect.frames
-        if ('draw' in program) program.draw(painter, phase, layer, palette, seed)
-        else sim?.draw(painter, phase, layer, palette, seed)
+        if ('draw' in program) program.draw(painter, phase, layer, palette, seed, presentation)
+        else sim?.draw(painter, phase, layer, palette, seed, presentation)
       }
       return raster
     },

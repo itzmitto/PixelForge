@@ -64,7 +64,7 @@ export function App() {
           <nav className="top-nav" aria-label="Studio">
             <button aria-current={!onlyFavorites && !selected ? 'page' : undefined} onClick={() => browse()}><Grid2X2 size={15} /><span>Effects Library</span></button>
             <button aria-haspopup="dialog" aria-current={selected ? 'page' : undefined} onClick={() => openEffect(lastEffect.current)}><SlidersHorizontal size={15} /><span>Editor</span></button>
-            <button disabled title="Sprite Export is planned for a later phase" aria-label="Sprite Export, planned"><Download size={15} /><span>Sprite Export</span></button>
+            <button aria-haspopup="dialog" onClick={() => openEffect(lastEffect.current)}><Download size={15} /><span>Sprite Export</span></button>
             <button aria-current={onlyFavorites && !selected ? 'page' : undefined} onClick={() => browse(true)}><Heart size={15} /><span>Favorites</span>{favorites.size > 0 && <small className="favorite-count mono">{favorites.size}</small>}</button>
           </nav>
           <div className="top-tools flex items-center">

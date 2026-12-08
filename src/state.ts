@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { canonicalEffectId } from './effects/catalog.ts'
 
 type Theme = 'dark' | 'light'
 
@@ -22,7 +23,7 @@ export function usePreferences() {
   const [theme, setTheme] = useState<Theme>(() => read('theme') === 'light' ? 'light' : 'dark')
   const [favorites, setFavorites] = useState<ReadonlySet<string>>(() => {
     const saved = read('favorites')
-    return new Set(Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : [])
+    return new Set(Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string').map(canonicalEffectId) : [])
   })
 
   useEffect(() => {

@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { FPS } from '../../src/engine/pixels.ts'
+import { spriteSheetLayout } from '../../src/engine/sprite-export.ts'
 import { encodePNG } from './png.mjs'
 
 const filename = index => `frame-${String(index).padStart(4, '0')}.png`
@@ -29,7 +30,8 @@ function sheet(frames, w, h, columns, scale = 1, background) {
 
 export function record(effect, render, output, flags) {
   const [w, h] = effect.size
-  const columns = Math.min(effect.frames, 10)
+  const layout = spriteSheetLayout(effect.frames, w, h)
+  const { columns } = layout
   const frameDir = join(output, 'frames')
   mkdirSync(frameDir, { recursive: true })
   const frames = Array.from({ length: effect.frames }, (_, i) => {
@@ -48,7 +50,8 @@ export function record(effect, render, output, flags) {
     }])),
     meta: {
       id: effect.id, image: 'sprites.png', fps: FPS, duration: effect.frames / FPS, loop: effect.loop,
-      origin: effect.origin ?? [0, 0], size: { w: columns * w, h: Math.ceil(effect.frames / columns) * h },
+      origin: effect.origin ?? [0, 0], size: { w: layout.width, h: layout.height },
+      characters: flags.includes('--characters'),
     },
   }
   writeFileSync(join(output, 'sprites.json'), JSON.stringify(metadata, null, 2) + '\n')
