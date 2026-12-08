@@ -276,7 +276,7 @@ export default {
               Math.sin(age * 8 + feather.drift * 5) * 4
 
             const y =
-              impactY - 36 + age * (68 + feather.rise * 26)
+              impactY - 36 + age * (48 + feather.rise * 26)
 
             const opacity =
               Math.sin(Math.PI * age) *
