@@ -53,3 +53,9 @@ Toxic Cloud kreeg drie visuele rondes op losse damppluimen, schaduwranden en lee
 - **Volgende stap:** voeg Blood toe in catalogus en iconen en voer `npm run effect:new -- blood/blood-vortex --loop` uit.
 - **Blood Vortex afgerond** · Blood-categorie en icoon toegevoegd · `src/effects/authored/blood/blood-vortex.ts` · `records/blood/blood-vortex/{contact.png,preview.gif}`. Drie verfijningen aan uitlopende randen, deeltjes en tegenlicht rond de kern. Gevalideerd: 102 frames, 3,40 s, p95 1,99 ms.
 - **Volgende stap:** `npm run effect:new -- holy/divine-sword-rain`; teken vallende gouden zwaarden met gespreide impactmomenten.
+- **Divine Sword Rain afgerond** · `src/effects/authored/holy/divine-sword-rain.ts` · `records/holy/divine-sword-rain/{contact.png,preview.gif}`. Drie verfijningen aan valsporen, impactstralen en gloed. Gevalideerd: 85 frames, 2,83 s, p95 4,22 ms.
+- **Volgende stap:** voeg Cosmic toe en voer `npm run effect:new -- cosmic/black-hole --loop` uit.
+- **Black Hole afgerond** · Cosmic-categorie en icoon toegevoegd · `src/effects/authored/cosmic/black-hole.ts` · `records/cosmic/black-hole/{contact.png,preview.gif}`. Drie verfijningen aan donkere kern, lensbogen en asymmetrisch schijflicht. Gevalideerd: 108 frames, 3,60 s, p95 1,37 ms.
+- **Volgende stap:** voeg Nature toe en voer `npm run effect:new -- nature/thorn-eruption` uit.
+- **Thorn Eruption afgerond** · Nature-categorie en icoon toegevoegd · `src/effects/authored/nature/thorn-eruption.ts` · `records/nature/thorn-eruption/{contact.png,preview.gif}`. Drie verfijningen aan uitwaaierende ranken, bladeren en terugtrekkende grondresten. Gevalideerd: 76 frames, 2,53 s, p95 5,17 ms.
+- **Volgende stap:** `npm run effect:new -- lightning/thunder-dragon`; vorm een draak die in een vertakte blikseminslag eindigt.

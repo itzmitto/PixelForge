@@ -1,4 +1,4 @@
-import { FlaskConical, CircleDot, Crosshair, Droplet, Flame, Grid2X2, Moon, Mountain, Orbit, Sparkles, Snowflake, Sun, Swords, UserRound, Wind, Zap, Bomb } from 'lucide-react'
+import { Leaf, FlaskConical, CircleDot, Crosshair, Droplet, Flame, Grid2X2, Moon, Mountain, Orbit, Sparkles, Snowflake, Sun, Swords, UserRound, Wind, Zap, Bomb } from 'lucide-react'
 import type { Filter } from '../effects/catalog.ts'
 
 export const categoryIcons = {
@@ -15,6 +15,8 @@ export const categoryIcons = {
   Explosions: Bomb,
   Poison: FlaskConical,
   Blood: Droplet,
+  Cosmic: Orbit,
+  Nature: Leaf,
   Projectiles: Crosshair,
   Melee: Swords,
   Impacts: CircleDot,

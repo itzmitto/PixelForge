@@ -11,7 +11,7 @@ import { aquaBeam, tidalWave, waterBlast, waterVortex } from './water.ts'
 import { airBurst, airTornado, windSlash } from './wind.ts'
 import { arcaneCircle, darkSlash, divineBeam, holyExplosion, magicMissile, manaExplosion, voidExplosion } from './magic.ts'
 
-export const elements = ['Fire', 'Lightning', 'Ice', 'Water', 'Earth', 'Wind', 'Arcane', 'Shadow', 'Holy', 'Explosions', 'Poison', 'Blood'] as const
+export const elements = ['Fire', 'Lightning', 'Ice', 'Water', 'Earth', 'Wind', 'Arcane', 'Shadow', 'Holy', 'Explosions', 'Poison', 'Blood', 'Cosmic', 'Nature'] as const
 export const tags = ['Projectiles', 'Melee', 'Impacts', 'Portals', 'Character Effects'] as const
 export const categories = [...elements, ...tags] as const
 export type Element = typeof elements[number]
@@ -32,6 +32,8 @@ export const descriptions: Record<Filter, string> = {
   Explosions: 'Hot blasts, ground shockwaves and tumbling debris.',
   Poison: 'Toxic vapors, corrosive droplets and venomous magic.',
   Blood: 'Crimson vortices and pulsing blood magic.',
+  Cosmic: 'Gravitational anomalies and celestial phenomena.',
+  Nature: 'Rapid growth, thorny vines and wild flora.',
   Projectiles: 'Effects that travel from launch to contact.',
   Melee: 'Directional cuts and close-range attack effects.',
   Impacts: 'Bursts and debris for the moment of contact.',
