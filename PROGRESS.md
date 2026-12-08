@@ -2,7 +2,7 @@
 
 ## Afgerond
 
-1. **PixelFX-onderzoek.** Rendering, buffers, lokale coördinaten, deterministische variatie, simulatie en de render–inspecteer–verfijncyclus vergeleken met PixelForge. De architectuurkeuzes staan in [de auteursgids](docs/AUTHORING.md). De overgenomen PNG-encoder heeft een [MIT-licentie en bronvermelding](docs/NOTICE.md).
+1. **Engine-onderzoek.** Rendering, buffers, lokale coördinaten, deterministische variatie en simulatie onderzocht. De architectuurkeuzes staan in docs/AUTHORING.md. De eerdere PNG-encoder is vervangen door een zelfstandige implementatie.
 2. **Rendering-engine.** TypeScript-Painter, aparte kleur- en lichtbuffers, transparante compositing, lokale oorsprong, periodieke ruis, paletten en deterministische deeltjes op 120 Hz. De bestaande 40 effecten houden hun Canvas 2D-renderpad en vaste ID's.
 3. **Auteursgereedschap.** `effect:new`, `effect:render`, `effect:check` en `effect:list` draaien lokaal in Node. Automatische catalogusindex, PNG-frames, contactbladen, spritesheets, JSON en optionele GIF- en MP4-export.
 4. **Blue Fire.** Eén productie-effect in Fire, op 128 × 128 met een loop van 90 frames bij 30 fps. De compacte geestvlam is geselecteerd na drie visuele verfijningsrondes. De andere studies zijn al gerenderd en staan lokaal onder `records/blue-fire-studies/`. De productiebestanden staan in `records/fire/blue-fire/`.

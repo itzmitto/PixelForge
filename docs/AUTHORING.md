@@ -34,13 +34,27 @@ Exporteer een `AuthoredEffect` als default export uit `src/effects/authored/<cat
 - Gebruik `seeded`, `periodic`, `ink` en `ramp` uit `painter.ts`. `ramp` interpoleert een palet of kiest de dichtstbijzijnde paletstap. `Particles` heeft snelheden in pixels per seconde, optionele zwaartekracht, luchtweerstand, levensduur, een grondvlak en vering. Vuurdeeltjes kunnen na afloop overgaan in rook.
 - Het valideercommando vergelijkt uitvoer voor voorwaarts afspelen en achterwaarts zoeken, controleert duur, grenzen en transparantie en vergelijkt de loopovergang met gewone frameverschillen. Het meet p95 tegen het budget van één 30 fps-frame. Dit is een lokale meting. Oudere renderers kunnen door hun oorspronkelijke compositie een melding krijgen over clipping, loop of het einde.
 
-## Technische inspiratie
+## Renderingarchitectuur
 
-[PixelFX](https://github.com/patch-gg/pixelfx) gebruikt een scheiding tussen kleur en additief licht, een lokale Painter, tijdgestuurde loops en gesimuleerde eenmalige effecten. Het onderzochte `sim.js` bouwt voort op [Hugo Duprez’ Sprite Fusion VFX](https://www.spritefusion.com/pixel-art-vfx). PixelFX gebruikt voor effecten metadata naast teken- of simulatiecode en rendert buiten de browser een contactblad dat auteurs tussen iteraties bekijken.
+PixelForge gebruikt een eigen software-rasterizer die
+wordt gedeeld tussen de browser en de Node.js CLI.
 
-PixelForge had al deterministische fase-renderers, gehele Canvas 2D-rechthoeken en een zichtbaarheidsgestuurde klok. Die functies dragen de bestaande collectie. De nieuwe engine deelt een software-rasterizer tussen browser en CLI, bewaart kleur als premultiplied RGBA en houdt additieve RGB apart. Stateful effecten gebruiken een vaste stap van 1/120 seconde. De sprite-export mengt licht in de transparante RGBA-uitvoer; licht en kleur blijven apart beschikbaar in de rasterizer.
+De engine ondersteunt:
 
-De PNG-encoder is overgenomen uit PixelFX en valt onder de meegeleverde MIT-licentie. Het overige nieuwe effect- en enginewerk is in PixelForge geschreven. [Licentie](PIXELFX-LICENSE) · [Attributie](NOTICE.md)
+- Afzonderlijke kleur- en lichtbuffers.
+- Premultiplied RGBA-compositing.
+- Deterministische animaties.
+- Lokale rastercoördinaten.
+- Particle physics.
+- Vaste simulatiestappen van 1/120 seconde.
+- Voorgrond- en achtergrondlagen.
+- Transparante sprite-export.
+- Nearest-neighbor scaling.
+- Een zichtbaarheidsgestuurde animatieklok.
+- Een PNG-encoder op basis van Node.js zlib en CRC32.
+
+Alle nieuwe effecten worden ontwikkeld als zelfstandige
+TypeScript-modules binnen de PixelForge-engine.
 
 ## Blue Fire-studies
 
