@@ -68,27 +68,6 @@ export const makeHeroSpell = (spec: HeroSpec): AuthoredEffect => {
     size: random(),
   }))
 
-  const drips = Array.from({ length: 56 }, () => ({
-    offset: random(),
-    side: random() * 2 - 1,
-    rise: random(),
-    size: random(),
-  }))
-
-  const plotParticle = (
-    p: Parameters<NonNullable<AuthoredEffect['program']>['draw']>[0],
-    c: readonly string[],
-    x: number,
-    y: number,
-    color: number,
-    opacity: number,
-    fat = False as unknown as boolean
-  ) => {
-    p.plot(Math.round(x), Math.round(y), ink(c[color]), clamp(opacity))
-    if (fat) {
-      p.plot(Math.round(x + 1), Math.round(y), ink(c[Math.max(1, color - 1)]), clamp(opacity * 0.4))
-    }
-  }
 
   return {
     id: spec.id,
@@ -111,7 +90,6 @@ export const makeHeroSpell = (spec: HeroSpec): AuthoredEffect => {
         const t = (phase % 1) * TAU
         const appear = ease(phase / 0.18)
         const mid = ease((phase - 0.15) / 0.28)
-        const late = ease((phase - 0.42) / 0.24)
         const decay = spec.loop ? 0 : clamp((phase - 0.78) / 0.18)
         const fade = spec.loop ? 1 : (1 - decay) ** 2
         const strength = Math.max(0, appear * fade)
