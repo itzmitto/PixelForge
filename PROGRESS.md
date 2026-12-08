@@ -36,3 +36,20 @@ npm run effect:render -- fire/blue-fire
 ```
 
 Voer daarna alleen implementatiewerk uit als deze controle een compatibiliteitsprobleem oplevert of als er een nieuw effect is gevraagd.
+
+## Elemental Spell Pack I
+
+| Effect | Status | Preview en controle |
+| --- | --- | --- |
+| Toxic Cloud | Afgerond · 128 × 128 · loop | `records/poison/toxic-cloud/{contact.png,preview.gif}` · 96 frames, 3,20 s, p95 1,50 ms |
+
+Toxic Cloud kreeg drie visuele rondes op losse damppluimen, schaduwranden en leesbare zuurdruppels. Gewijzigd: `src/effects/catalog.ts`, `src/components/icons.ts` en `src/effects/authored/poison/toxic-cloud.ts`.
+
+**Volgende stap:** maak `npm run effect:new -- fire/magma-eruption` en bouw de uitbarsting om een 120 Hz-deeltjessimulatie. Daarna volgen Glacial Slash, Blood Vortex, Divine Sword Rain, Black Hole, Thorn Eruption en Thunder Dragon in die volgorde.
+
+- **Magma Eruption afgerond** · `src/effects/authored/fire/magma-eruption.ts` · `records/fire/magma-eruption/{contact.png,preview.gif}`. Drie verfijningen aan lavatongen, gebroken korst en secundaire uitbarsting. Gevalideerd: 87 frames, 2,90 s, p95 3,13 ms.
+- **Volgende stap:** `npm run effect:new -- ice/glacial-slash`; maak een snijdende ijssikkel met versplinterende rand.
+- **Glacial Slash afgerond** · `src/effects/authored/ice/glacial-slash.ts` · `records/ice/glacial-slash/{contact.png,preview.gif}`. Drie verfijningen aan randbreuken, anticipatie en ijsfacetten. Gevalideerd: 61 frames, 2,03 s, p95 1,65 ms.
+- **Volgende stap:** voeg Blood toe in catalogus en iconen en voer `npm run effect:new -- blood/blood-vortex --loop` uit.
+- **Blood Vortex afgerond** · Blood-categorie en icoon toegevoegd · `src/effects/authored/blood/blood-vortex.ts` · `records/blood/blood-vortex/{contact.png,preview.gif}`. Drie verfijningen aan uitlopende randen, deeltjes en tegenlicht rond de kern. Gevalideerd: 102 frames, 3,40 s, p95 1,99 ms.
+- **Volgende stap:** `npm run effect:new -- holy/divine-sword-rain`; teken vallende gouden zwaarden met gespreide impactmomenten.
