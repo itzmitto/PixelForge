@@ -63,7 +63,7 @@ function EffectControls({ effect, reducedMotion, onSelect, expanded, onExpand }:
   const [loop, setLoop] = useState(true)
   const [speed, setSpeed] = useState(1)
   const [zoom, setZoom] = useState(1)
-  const [background, setBackground] = useState('Grid')
+  const [background, setBackground] = useState('Pixel Stage')
   const [glow, setGlow] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
   const panel = useRef<HTMLDivElement>(null)
@@ -129,7 +129,7 @@ function EffectControls({ effect, reducedMotion, onSelect, expanded, onExpand }:
         <div className="swatches" aria-label="Effect palette">{effect.palette.map(color => <span key={color} style={{ background: color }} title={color} />)}</div>
         <div className="settings-fields">
           <label>Speed <span className="select-wrap"><select value={speed} onChange={event => setSpeed(Number(event.target.value))}>{[0.25, 0.5, 1, 1.5, 2].map(value => <option key={value} value={value}>{value}×</option>)}</select><ChevronDown size={16} /></span></label>
-          <label>Background <span className="select-wrap"><select value={background} onChange={event => setBackground(event.target.value)}>{['Grid', 'Dark', 'Light', 'Checkerboard'].map(value => <option key={value}>{value}</option>)}</select><ChevronDown size={16} /></span></label>
+          <label>Background <span className="select-wrap"><select value={background} onChange={event => setBackground(event.target.value)}>{['Pixel Stage', 'Grid', 'Dark', 'Light', 'Checkerboard'].map(value => <option key={value}>{value}</option>)}</select><ChevronDown size={16} /></span></label>
           <label>Zoom <span className="select-wrap"><select value={zoom} onChange={event => setZoom(Number(event.target.value))}>{[0.75, 1, 1.25, 1.5, 2].map(value => <option key={value} value={value}>{Math.round(value * 100)}%</option>)}</select><ChevronDown size={16} /></span></label>
         </div>
         <label className="glow-field"><input type="checkbox" checked={glow} onChange={event => setGlow(event.target.checked)} /> Preview glow</label>

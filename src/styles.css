@@ -271,3 +271,65 @@ body:has(.inspector[open]) { overflow: hidden; }
   .favorite-count { display: none; }
   .card-time { font-size: 0.62rem; }
 }
+
+
+/* PixelForge — Pixel Stage */
+
+.card-stage,
+.inspector-stage[data-background="Pixel Stage"] {
+  --pixel-sky: #15131d;
+  --pixel-floor: #211c2c;
+  --pixel-horizon: #4a4556;
+  --pixel-floor-height: 24.5%;
+
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--pixel-sky);
+}
+
+/* Disable the previous gallery horizon. */
+.card-stage::before {
+  display: none;
+}
+
+/* Shared pixel-art stone floor. */
+.card-stage::after,
+.inspector-stage[data-background="Pixel Stage"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--pixel-floor-height);
+  z-index: -1;
+  pointer-events: none;
+
+  background-color: var(--pixel-floor);
+
+  background-image:
+    linear-gradient(
+      180deg,
+      rgba(74, 69, 86, 0.18),
+      transparent 30px
+    ),
+    url('./assets/pixel-stage-floor.svg');
+
+  background-repeat: no-repeat, repeat;
+  background-size: 100% 100%, 112px 48px;
+
+  border-top: 1px solid var(--pixel-horizon);
+
+  box-shadow:
+    inset 0 2px 0 #302b3c,
+    inset 0 6px 0 #252030,
+    inset 0 8px 0 #211c2c;
+}
+
+/* Smaller tiles for gallery thumbnails. */
+.card-stage::after {
+  background-size: 100% 100%, 56px 24px;
+}
+
+/* Preserve transparent spell rendering. */
+.card-stage canvas,
+.inspector-stage[data-background="Pixel Stage"] canvas {
+  background-color: transparent;
+}

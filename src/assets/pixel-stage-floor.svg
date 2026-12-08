@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+  width="112" height="48" viewBox="0 0 112 48"
+  shape-rendering="crispEdges">
+
+  <rect width="112" height="48" fill="#211c2c"/>
+
+  <!-- Upper stone row -->
+  <rect x="1" y="1" width="54" height="22" fill="#201b2a"/>
+  <rect x="57" y="1" width="54" height="22" fill="#211c2c"/>
+
+  <!-- Offset lower stone row -->
+  <rect x="29" y="25" width="54" height="22" fill="#201b2a"/>
+
+  <!-- Recessed joints -->
+  <path d="M0 0H112 M0 24H112
+           M56 0V24 M28 24V48 M84 24V48"
+        stroke="#1c1826" stroke-width="1"/>
+
+  <!-- Subtle stone highlights -->
+  <path d="M2 2H53 M58 2H108 M30 26H81"
+        stroke="#241f30" stroke-width="1"/>
+
+  <!-- Small surface imperfections -->
+  <path d="M9 10h3v2h-3z
+           M40 17h2v3h-2z
+           M70 35h3v2h-3z
+           M96 28h2v4h-2z"
+        fill="#1d1927"/>
+
+  <path d="M17 6h6v1h-6z
+           M65 17h3v1h-3z
+           M45 39h4v1h-4z"
+        fill="#252031"/>
+</svg>
