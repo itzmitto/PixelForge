@@ -2,7 +2,7 @@ import { line, noise, pixel } from './pixels.ts'
 import type { PixelContext, Point, Resolution } from './pixels.ts'
 import { clamp, mix, polygon } from './shapes.ts'
 
-export type RGB = readonly [number, number, number, ...number[]]
+export type RGB = readonly [number, number, number]
 export type RGBA = readonly [number, number, number, number]
 
 const inkCache = new Map<string, RGBA>()
@@ -17,9 +17,12 @@ export function ink(hex: string): RGBA {
   return color
 }
 
-export function ramp(colors: readonly RGB[], position: number, quantized = false): RGB {
+export function ramp(colors: readonly (RGB | RGBA)[], position: number, quantized = false): RGB {
   const t = clamp(position) * (colors.length - 1)
-  if (quantized) return colors[Math.round(t)]
+  if (quantized) {
+    const [r, g, b] = colors[Math.round(t)]
+    return [r, g, b]
+  }
   const lo = colors[Math.floor(t)]
   const hi = colors[Math.ceil(t)]
   return [mix(lo[0], hi[0], t % 1), mix(lo[1], hi[1], t % 1), mix(lo[2], hi[2], t % 1)]

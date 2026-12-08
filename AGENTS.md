@@ -8,3 +8,12 @@
 - Keep filters and selection in `App`, user preferences in `state.ts`, and inspector controls local. Background, zoom and glow belong to the preview so later export can render clean native frames. Preserve keyboard access, fullscreen fallback and reduced-motion behavior.
 - Run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`. Inspect the requested desktop, tablet and mobile widths and sample multiple phases for effect changes.
 - Git operations and deployment are handled by the project owner.
+
+## Authoring workflow
+
+1. Use `npm run effect:list` to choose an existing primary category and a free ID.
+2. Run `npm run effect:new -- fire/spirit-wisp --loop` or omit `--loop` for a one-shot. Edit the new module in `src/effects/authored/fire/`. npm generates the catalog automatically.
+3. Run `npm run effect:render -- fire/spirit-wisp --gif --mp4`. Open `records/fire/spirit-wisp/contact.png` and inspect the timing in an animated preview. Complete at least three render–inspect–refine iterations for every major new effect.
+4. Run `npm run effect:check -- fire/spirit-wisp`, then confirm the gallery and inspector in the browser.
+
+The [authoring guide](docs/AUTHORING.md) and [PixelForge skill](skills/pixelforge-authoring/SKILL.md) document the drawing contract and visual review.

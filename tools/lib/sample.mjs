@@ -58,11 +58,19 @@ export function check(effect) {
   if (!visible || !differences.some(Boolean)) throw new Error('Effect must draw and animate')
   if (invalid) throw new Error(`${invalid} invalid raster coordinates`)
   if (spill || edge) throw new Error(`Possible clipping: ${spill} out-of-bounds writes, ${edge} occupied border pixels`)
-  if (!effect.loop && end.some(value => value > 0)) throw new Error('One-shot must end transparent')
+  if (!effect.loop && (end.some(Boolean) || previous.some(Boolean))) throw new Error('One-shot must end transparent in the last frame and at duration')
   if (effect.loop) {
+    if ('program' in effect && 'draw' in effect.program) {
+      const raster = new Raster(effect.size)
+      const painter = new Painter(raster, effect.origin)
+      for (const layer of ['back', 'front']) effect.program.draw(painter, 1, layer, effect.palette, effect.seed)
+      if (raster.invalid || raster.outside || distance(raster.composite(), first) > 1 / (w * h)) {
+        throw new Error('Pure loop does not return to its starting pose at duration')
+      }
+    }
     const seam = distance(previous, first)
     const typical = percentile(differences, 0.9)
-    if (seam > Math.max(typical * 2, 0.003) || distance(end, first)) throw new Error(`Loop seam: ${seam.toFixed(4)} vs typical ${typical.toFixed(4)}`)
+    if (seam > Math.max(typical * 2, 12 / (w * h)) || distance(end, first)) throw new Error(`Loop seam: ${seam.toFixed(4)} vs typical ${typical.toFixed(4)}`)
   }
   const p95 = percentile(timings, 0.95)
   if (p95 > 1000 / FPS) throw new Error(`Frame budget exceeded: p95 ${p95.toFixed(2)} ms`)

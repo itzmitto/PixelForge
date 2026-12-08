@@ -4,7 +4,7 @@ import { Painter, Raster } from './painter.ts'
 
 export const SIM_HZ = 120
 export type Layer = 'back' | 'front'
-type Draw = (p: Painter, phase: number, layer: Layer, palette: Palette) => void
+type Draw = (p: Painter, phase: number, layer: Layer, palette: Palette, seed: number) => void
 
 export interface Simulation {
   step(dt: number): void
@@ -49,8 +49,8 @@ export function createRasterRenderer(effect: RasterEffect) {
       raster.clear()
       for (const layer of layers) {
         const phase = frame / effect.frames
-        if ('draw' in program) program.draw(painter, phase, layer, palette)
-        else sim?.draw(painter, phase, layer, palette)
+        if ('draw' in program) program.draw(painter, phase, layer, palette, seed)
+        else sim?.draw(painter, phase, layer, palette, seed)
       }
       return raster
     },

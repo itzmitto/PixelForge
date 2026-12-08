@@ -16,8 +16,9 @@ export default {
   loop: true,
   palette: spiritPalette,
   program: spiritFlame([
-    { x: -3, y: -7, height: 57, width: 15, curl: 16 },
-    { x: 8, y: -8, height: 36, width: 11, curl: -14 },
-    { x: -12, y: -11, height: 30, width: 8, curl: 12 },
+    { x: -4, y: -8, height: 58, width: 18, curl: 19 },
+    { x: 6, y: -12, height: 39, width: 11, curl: -16 },
+    { x: -12, y: -16, height: 29, width: 8, curl: 14 },
+    { x: 6, y: -23, height: 24, width: 4, curl: -12 },
   ], 145, 12, 24),
 } satisfies AuthoredEffect
