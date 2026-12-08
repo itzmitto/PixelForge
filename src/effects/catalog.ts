@@ -1,3 +1,4 @@
+import { blueFire } from './blue-fire.ts'
 import { fitArt, FPS } from '../engine/pixels.ts'
 import type { DrawEffect, Palette, Resolution } from '../engine/pixels.ts'
 import { explosion, fireball, firestorm, pillar, tornado } from './fire.ts'
@@ -87,6 +88,20 @@ export const effects: readonly Effect[] = [
   define('meteor', 'Meteor', 'Fire', ['Projectiles', 'Impacts'], 'A cracked molten stone falls on a marked point and sends a mushroom of smoke and sparks skyward.', 2.2, 0.55, panorama, 2, palettes.fire, meteor),
   define('flame-wave', 'Flame Wave', 'Fire', ['Melee'], 'A curling crest of flame races low across the ground, leaving a short chain of embers.', 1.5, 0.46, standard, 1, palettes.fire, flameWave),
   define('inferno', 'Inferno', 'Fire', ['Impacts'], 'A bed of coals ignites into overlapping curtains of fire and rising smoke.', 2.8, 0.38, panorama, 3, palettes.fire, inferno),
+  define(
+    'blue-fire',
+    'Blue Fire',
+    'Fire',
+    ['Character Effects'],
+    'An ethereal blue flame with a luminous core and magical embers.',
+    3,
+    0.35,
+    standard,
+    1,
+    ['#10203b', '#124d83', '#087fc9', '#20d9f5', '#a0fffa', '#f2ffff'],
+    blueFire,
+    true,
+  ),
   define('lightning-strike', 'Lightning Strike', 'Lightning', ['Impacts'], 'A branching bolt strikes the ground, leaving a widening ring and scattered blue sparks.', 1.2, 0.16, standard, 1, palettes.electric, fitArt(strike, legacy)),
   define('chain-lightning', 'Chain Lightning', 'Lightning', [], 'A staggered electrical arc jumps across five targets, leaving a charge at each contact.', 1.6, 0.49, standard, 1, palettes.electric, fitArt(chain, legacy)),
   define('electric-orb', 'Electric Orb', 'Lightning', ['Character Effects'], 'A hovering sphere of charge with orbiting traces and unstable electrical filaments.', 2, 0.34, small, 1, palettes.electric, fitArt(orb, legacy), true),
