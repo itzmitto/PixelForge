@@ -9,7 +9,14 @@
     "lint": "eslint .",
     "test": "node tests/effects.test.mts",
     "build": "npm run typecheck && vite build",
-    "preview": "vite preview --host 127.0.0.1"
+    "preview": "vite preview --host 127.0.0.1",
+    "predev": "node tools/catalog.mjs",
+    "pretypecheck": "node tools/catalog.mjs",
+    "pretest": "node tools/catalog.mjs",
+    "effect:new": "node tools/effects.mjs new",
+    "effect:render": "node tools/effects.mjs render",
+    "effect:check": "node tools/effects.mjs check",
+    "effect:list": "node tools/effects.mjs list"
   },
   "engines": {
     "node": ">=22.18"

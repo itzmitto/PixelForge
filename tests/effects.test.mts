@@ -1,12 +1,19 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { effects, elements, filterEffects } from '../src/effects/catalog.ts'
+import { categories, effects, elements, filterEffects } from '../src/effects/catalog.ts'
 import { frameAt } from '../src/engine/playback.ts'
+import { createRasterRenderer } from '../src/engine/program.ts'
 import { FPS, renderFrame } from '../src/engine/pixels.ts'
 
 type Effect = (typeof effects)[number]
 
 function sample(effect: Effect, frame: number) {
+  if ('program' in effect) {
+    const raster = createRasterRenderer(effect).render(frame)
+    assert.equal(raster.invalid, 0, effect.name)
+    assert.equal(raster.outside, 0, effect.name)
+    return raster.composite().filter((_, index) => index % 4 === 3)
+  }
   const [width, height] = effect.size
   const buffer = new Uint8Array(width * height)
   const context = {
@@ -28,12 +35,17 @@ function sample(effect: Effect, frame: number) {
   return buffer
 }
 
-test('the catalog registers 41 unique effects across all five native resolutions', () => {
-  assert.equal(effects.length, 41)
-  assert.equal(new Set(effects.map(effect => effect.id)).size, 41)
-  assert.equal(new Set(effects.map(effect => effect.name)).size, 41)
-  assert.deepEqual(elements.map(category => filterEffects(category).filter(effect => effect.category === category).length), [9, 5, 5, 4, 4, 3, 4, 3, 2, 2])
-  assert.deepEqual([...new Set(effects.map(effect => effect.size.join('x')))].sort(), ['128x128', '192x192', '256x128', '64x64', '96x96'])
+test('catalog IDs and names are unique and primary categories and tags are valid', () => {
+  assert.equal(new Set(effects.map(effect => effect.id)).size, effects.length)
+  assert.equal(new Set(effects.map(effect => effect.name)).size, effects.length)
+  for (const effect of effects) {
+    assert.ok(elements.includes(effect.category), effect.name)
+    assert.ok(effect.tags.every(tag => categories.includes(tag)), effect.name)
+    assert.ok(effect.size.every(size => Number.isInteger(size) && size > 0), effect.name)
+  }
+  for (const category of elements) {
+    assert.ok(filterEffects(category).some(effect => effect.category === category), category)
+  }
 })
 
 test('every effect renders deterministic representative frames and a changing silhouette', () => {
@@ -46,11 +58,11 @@ test('every effect renders deterministic representative frames and a changing si
     for (let index = 0; index < effect.frames; index++) sample(effect, index)
     posters.add(poster.join(''))
   }
-  assert.equal(posters.size, 41)
+  assert.equal(posters.size, effects.length)
 })
 
 test('filters combine categories, tags, search and favorites', () => {
-  assert.equal(filterEffects('Fire', '').length, 9)
+  assert.ok(filterEffects('Fire', 'blue fire').some(effect => effect.id === 'blue-fire'))
   assert.deepEqual(filterEffects('Portals', 'SHADOW').map(effect => effect.id), ['shadow-portal'])
   assert.deepEqual(filterEffects('Lightning', 'orb', new Set(['electric-orb'])).map(effect => effect.id), ['electric-orb'])
   assert.equal(filterEffects('Ice', 'meteor').length, 0)
@@ -62,4 +74,36 @@ test('the frame clock loops or holds the last frame', () => {
   assert.equal(frameAt(500, FPS, true), 15)
   assert.equal(frameAt(1000, FPS, true), 0)
   assert.equal(frameAt(1000, FPS, false), FPS - 1)
+})
+
+test('fixed steps replay identically after a backward seek and debris bounces', async () => {
+  const { Particles } = await import('../src/engine/particles.ts')
+  const blueFire = effects.find(effect => effect.id === 'blue-fire')
+  assert.ok(blueFire && 'program' in blueFire)
+  let steps = 0
+  const simulated = {
+    ...blueFire,
+    loop: false,
+    program: {
+      create() {
+        const particles = new Particles(0)
+        particles.spawn({ kind: 'debris', x: 0, y: -3, vx: 10, vy: 90, life: 0.6, size: 2, bounce: 0.8 })
+        return {
+          step(dt: number) {
+            assert.equal(dt, 1 / 120)
+            steps++
+            particles.step(dt)
+          },
+          draw: particles.draw.bind(particles),
+        }
+      },
+    },
+  }
+  const renderer = createRasterRenderer(simulated)
+  const frame = renderer.render(4).composite()
+  assert.equal(steps, 16)
+  assert.ok(frame.some((value, i) => value && i % 4 === 3 && Math.floor(i / (128 * 4)) < 100))
+  renderer.render(1)
+  assert.deepEqual(renderer.render(4).composite(), frame)
+  assert.ok(renderer.render(simulated.frames).composite().every(value => value === 0))
 })

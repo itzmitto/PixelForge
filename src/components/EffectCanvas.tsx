@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { animateWhileVisible, frameAt } from '../engine/playback.ts'
 import { FPS, renderFrame } from '../engine/pixels.ts'
+import { createRasterRenderer } from '../engine/program.ts'
 import type { Effect } from '../effects/catalog.ts'
 
 interface Props {
@@ -23,6 +24,9 @@ export function EffectCanvas({ effect, playing, loop = true, speed = 1, restart 
     const ctx = canvas?.getContext('2d')
     if (!canvas || !ctx) return
 
+    const renderer = 'program' in effect ? createRasterRenderer(effect) : undefined
+    const image = renderer && ctx.createImageData(...effect.size)
+    ctx.imageSmoothingEnabled = false
     const state = playback.current
     if (state.effect !== effect || state.restart !== restart) {
       state.effect = effect
@@ -38,7 +42,12 @@ export function EffectCanvas({ effect, playing, loop = true, speed = 1, restart 
       if (loop) state.elapsed %= effect.frames * 1000 / FPS
       if (frame !== state.frame) {
         state.frame = frame
-        renderFrame(ctx!, effect.draw, frame, effect.frames, effect.palette, effect.size)
+        if (renderer && image) {
+          renderer.render(frame).composite(image.data)
+          ctx!.putImageData(image, 0, 0)
+        } else if ('draw' in effect) {
+          renderFrame(ctx!, effect.draw, frame, effect.frames, effect.palette, effect.size)
+        }
       }
       if (!loop && playing && state.elapsed >= effect.frames * 1000 / FPS) onEnd?.()
     }
