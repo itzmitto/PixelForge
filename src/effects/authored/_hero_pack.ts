@@ -85,7 +85,9 @@ export const makeHeroSpell = (spec: HeroSpec): AuthoredEffect => {
     palette: spec.palette,
     program: {
       draw(p, phase, layer, c) {
-        if (!spec.loop && phase >= 0.985) return
+        if (!spec.loop && phase >= Math.min(
+          0.985, (spec.frames - 1) / spec.frames
+        )) return
 
         const t = (phase % 1) * TAU
         const appear = ease(phase / 0.18)
@@ -110,7 +112,7 @@ export const makeHeroSpell = (spec: HeroSpec): AuthoredEffect => {
         }
 
         if (spec.style === 'projectile') {
-          const headX = -56 + mid * travel
+          const headX = -48 + mid * (travel - 8)
           const headY = -8 + Math.sin(t * 1.3) * 2
 
           if (layer === 'back') {

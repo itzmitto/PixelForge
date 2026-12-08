@@ -65,7 +65,28 @@ test('every effect renders deterministic representative frames and a changing si
 
 test('filters combine categories, tags, search and favorites', () => {
   assert.ok(filterEffects('Fire', 'blue fire').some(effect => effect.id === 'blue-fire'))
-  assert.deepEqual(filterEffects('Portals', 'SHADOW').map(effect => effect.id), ['shadow-portal'])
+  const shadowPortalIds = [
+    'shadow-portal',
+    'ebon-gate',
+    'nocturne-gate',
+  ]
+  const shadowPortals = filterEffects('Portals', 'SHADOW')
+
+  for (const id of shadowPortalIds) {
+    assert.ok(shadowPortals.some(effect => effect.id === id), id)
+  }
+
+  const portalFavorites = new Set([
+    ...shadowPortalIds,
+    'dark-slash',
+    'rune-collapse',
+  ])
+
+  assert.deepEqual(
+    filterEffects('Portals', 'SHADOW', portalFavorites)
+      .map(effect => effect.id).sort(),
+    [...shadowPortalIds].sort(),
+  )
   assert.deepEqual(filterEffects('Lightning', 'orb', new Set(['electric-orb'])).map(effect => effect.id), ['electric-orb'])
   assert.equal(filterEffects('Ice', 'meteor').length, 0)
   assert.equal(filterEffects('All Effects', 'fire', new Set()).length, 0)
