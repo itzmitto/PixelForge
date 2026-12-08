@@ -30,15 +30,15 @@ export function spiritFlame(
           const x = (drift - 0.48) * (15 + t * 70) + Math.sin(t * 7 + key * TAU) * (3 + 6 * t)
           const y = -16 - (44 + speed * 38) * t
           const width = 4 + t * (7 + size * 4)
-          const alpha = Math.sin(t * Math.PI) ** 2 * (0.09 + size * 0.12)
+          const alpha = Math.sin(t * Math.PI) ** 2 * (0.12 + size * 0.16)
           mist(p, x, y, width, alpha)
         }
         return
       }
 
       // Each ramp step traces a shorter contour, leaving the tall tips deep blue.
-      const heights = [1, 0.96, 0.80, 0.59, 0.41, 0.22]
-      const widths = [1, 0.84, 0.65, 0.47, 0.30, 0.17]
+      const heights = [1, 0.96, 0.80, 0.59, 0.37, 0.19]
+      const widths = [1, 0.84, 0.65, 0.47, 0.27, 0.14]
       for (let shade = 0; shade < colors.length; shade++) {
         for (const [i, tongue] of tongues.entries()) {
           if (shade === 5 && i !== 0) continue
@@ -54,7 +54,7 @@ export function spiritFlame(
             const bend = Math.sin(s * 5.3 - 1.4) * s * tongue.curl
             const sway = flow(-s * 0.39, 5, i * 227 + 62) * s * 12
             const x = tongue.x + bend + sway + shade * s * 0.44
-            const taper = Math.sin(Math.PI * (0.19 + u * 0.81)) ** 1.3
+            const taper = Math.sin(Math.PI * (0.19 + u * 0.81)) ** 1.12
             const rag = flow(-s * 0.72, 9, i * 163 + 97)
             const radius = w * taper * (1 + s * rag * 0.75)
             const y = y0 - row
@@ -70,7 +70,7 @@ export function spiritFlame(
         const t = (phase * (key > 0.78 ? 2 : 1) + offset) % 1
         const x = (side - 0.5) * (24 + t * 55) + Math.sin(t * 5 + key * TAU) * t * 9
         const y = -13 - t * (43 + speed * 34) - key * 17
-        const alpha = clamp(t * 12) * (1 - t) ** 1.3
+        const alpha = clamp(t * 12) * (1 - t) ** 1.12
         const c = ink(colors[t < 0.21 ? 5 : t < 0.58 ? 3 : 2])
         const px = Math.round(x)
         const py = Math.round(y)

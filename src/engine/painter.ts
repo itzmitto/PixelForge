@@ -2,7 +2,7 @@ import { line, noise, pixel } from './pixels.ts'
 import type { PixelContext, Point, Resolution } from './pixels.ts'
 import { clamp, mix, polygon } from './shapes.ts'
 
-export type RGB = readonly [number, number, number]
+export type RGB = readonly [number, number, number, ...number[]]
 export type RGBA = readonly [number, number, number, number]
 
 const inkCache = new Map<string, RGBA>()

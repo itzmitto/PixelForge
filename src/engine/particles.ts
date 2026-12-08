@@ -61,7 +61,7 @@ export class Particles {
       const r = p.size * (p.kind === 'smoke' ? 1 + t : 1 - 0.5 * t)
       const c = ramp(colors, p.kind === 'smoke' ? 0.22 : 1 - t, p.kind === 'debris')
       const alpha = (1 - t) * (p.kind === 'smoke' ? 0.25 * clamp(t * 10) : 1)
-      painter.ellipse(p.x, p.y, r, r, (x, y, d) => painter.plot(x, y, [...c, alpha], p.kind === 'smoke' ? 1 - d : 1))
+      painter.ellipse(p.x, p.y, r, r, (x, y, d) => painter.plot(x, y, [c[0], c[1], c[2], alpha], p.kind === 'smoke' ? 1 - d : 1))
     }
   }
 }

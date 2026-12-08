@@ -94,7 +94,7 @@ test('fixed steps replay identically after a backward seek and debris bounces', 
             steps++
             particles.step(dt)
           },
-          draw: particles.draw.bind(particles),
+          draw: (p: Parameters<Particles['draw']>[0], _phase: number, layer: Parameters<Particles['draw']>[1], palette: Parameters<Particles['draw']>[2]) => particles.draw(p, layer, palette),
         }
       },
     },
