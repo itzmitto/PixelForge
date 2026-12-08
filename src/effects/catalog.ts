@@ -1,3 +1,6 @@
+import { aegisRipostePreview } from './authored/holy/aegis-riposte.ts'
+import { cinderGreatbladePreview } from './authored/fire/cinder-greatblade.ts'
+import { tempestCrosscutPreview } from './authored/wind/tempest-crosscut.ts'
 import { cryostasisLockPreview } from './authored/ice/cryostasis-lock.ts'
 import { soulTetherPreview } from './authored/shadow/soul-tether.ts'
 import { sunsteelComboPreview } from './authored/holy/sunsteel-combo.ts'
@@ -159,6 +162,10 @@ for (const [id, previewId, name] of previewPairs) {
   hiddenPreviews.add(previewId)
 }
 previewVariants.set('aureate-aegis', aureateAegisPreview)
+// Sword Combat: optional previews
+previewVariants.set('aegis-riposte', aegisRipostePreview)
+previewVariants.set('cinder-greatblade', cinderGreatbladePreview)
+previewVariants.set('tempest-crosscut', tempestCrosscutPreview)
 // Character Techniques v1: optional previews
 previewVariants.set('cryostasis-lock', cryostasisLockPreview)
 previewVariants.set('soul-tether', soulTetherPreview)
