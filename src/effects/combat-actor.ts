@@ -1,3 +1,4 @@
+import { renderKnight } from './combat-knight-rig.ts'
 import { ink } from '../engine/painter.ts'
 import type { Painter } from '../engine/painter.ts'
 
@@ -41,50 +42,9 @@ export function stroke(p:Painter,a:XY,b:XY,r:number,color:string,alpha=1){
     if((x-a[0]-dx*t)**2+(y-a[1]-dy*t)**2<=r*r)p.plot(x,y,c,alpha)
   }
 }
-const outline='#10141d',steel=['#304252','#607684','#98afb8','#e0e7e4'],cloth=['#102f38','#235363','#377c7e','#64b6a8']
 export function handAt(s:Pose):XY{return [s.root+s.hand[0],s.hand[1]]}
 export function drawCaster(p:Painter,s:Pose,t:number,a:number){
-  const W=(v:XY):XY=>[v[0]+s.root,v[1]]
-  const P=(pts:readonly XY[],c:string)=>poly(p,pts.map(W),c,a)
-  const L=(v:XY,w:XY,r:number,c:string)=>stroke(p,W(v),W(w),r,c,a)
-  const [hx,hy]=s.hip,[cx,cy]=s.chest
-  const limb=(v:XY,w:XY,r:number,shade:number)=>{
-    L(v,w,r+1,outline);L(v,w,r,steel[shade]);L([v[0]-.8,v[1]-1],[w[0]-.8,w[1]-1],Math.max(.7,r*.48),steel[Math.min(shade+1,3)])
-  }
-  // Cape follows torso but lags during the cast.
-  const flutter=Math.sin(t*7)*2, drag=s.chest[0]-s.hip[0]
-  P([[cx-7,cy-5],[cx-1,cy+3],[hx-6,hy+8],[-14-drag*.5, -5+flutter],[-17-drag, -9+flutter],[cx-10,cy+5]],outline)
-  P([[cx-6,cy-3],[cx-3,cy+3],[hx-7,hy+5],[-14-drag*.5,-7+flutter],[-14-drag,-11+flutter]],cloth[1])
-  P([[cx-6,cy-3],[cx-9,cy+5],[-12-drag,-11+flutter],[hx-7,hy+1]],cloth[2])
-  // Far limbs, torso and near limbs. Knees remain bent in all poses.
-  const kneeB:XY=[(hx+s.backFoot[0])/2-3,(hy+s.backFoot[1])/2]
-  const kneeF:XY=[(hx+s.frontFoot[0])/2+4,(hy+s.frontFoot[1])/2]
-  limb([hx-3,hy],kneeB,3,0);limb(kneeB,s.backFoot,2.4,1)
-  L([s.backFoot[0]-2,s.backFoot[1]],[s.backFoot[0]+3,s.backFoot[1]],2,outline)
-  L([s.backFoot[0]-1,s.backFoot[1]-1],[s.backFoot[0]+3,s.backFoot[1]-1],1,steel[1])
-  limb([cx-4,cy],s.rear,2.4,0)
-  P([[cx-6,cy-5],[cx+6,cy-5],[cx+8,cy+3],[hx+5,hy+2],[hx-6,hy+2],[cx-8,cy+2]],outline)
-  P([[cx-5,cy-4],[cx+5,cy-4],[cx+6,cy+2],[hx+4,hy],[hx-4,hy],[cx-6,cy+1]],steel[1])
-  P([[cx-5,cy-4],[cx+4,cy-4],[cx+3,cy],[hx,hy-2],[cx-4,cy+2]],steel[2])
-  P([[cx-4,cy-4],[cx+2,cy-4],[cx+1,cy-2],[cx-5,cy-1]],steel[3])
-  P([[hx-5,hy-2],[hx+5,hy-2],[hx+5,hy+2],[hx-5,hy+2]],cloth[0])
-  P([[hx-1,hy-2],[hx+2,hy-2],[hx+2,hy+1],[hx-1,hy+1]],'#d5ae6a')
-  limb([hx+3,hy],kneeF,3,1);limb(kneeF,s.frontFoot,2.6,1)
-  L([s.frontFoot[0]-2,s.frontFoot[1]],[s.frontFoot[0]+4,s.frontFoot[1]],2,outline)
-  L([s.frontFoot[0]-1,s.frontFoot[1]-1],[s.frontFoot[0]+4,s.frontFoot[1]-1],1,steel[2])
-  // Helmet with stepped visor, silver ridge and teal scarf.
-  P([[cx-5,cy-6],[cx-7,cy-11],[cx-5,cy-17],[cx+3,cy-18],[cx+7,cy-14],[cx+8,cy-8],[cx+3,cy-5]],outline)
-  P([[cx-5,cy-7],[cx-6,cy-12],[cx-4,cy-16],[cx+3,cy-17],[cx+6,cy-13],[cx+6,cy-8],[cx+2,cy-6]],steel[1])
-  P([[cx-5,cy-13],[cx-3,cy-16],[cx+3,cy-16],[cx+5,cy-13],[cx-2,cy-12]],steel[3])
-  P([[cx+1,cy-12],[cx+7,cy-12],[cx+7,cy-9],[cx+1,cy-10]],outline)
-  L([cx+3,cy-11],[cx+6,cy-11],.5,'#91e5de')
-  L([cx-4,cy-10],[cx-4,cy-8],.5,steel[2])
-  L([cx-1,cy-8],[cx+4,cy-8],.5,steel[0])
-  L([cx-2,cy-15],[cx+1,cy-15],.5,'#f2f1e7')
-  P([[cx-5,cy-7],[cx+4,cy-7],[cx+3,cy-4],[cx-6,cy-4]],cloth[2])
-  limb([cx+3,cy],s.elbow,3.2,1);limb(s.elbow,s.hand,2.7,2)
-  L([cx+3,cy-1],[cx+5,cy+1],3.2,steel[2]);L([cx+2,cy-2],[cx+5,cy-1],1.2,steel[3])
-  L([s.elbow[0]-.5,s.elbow[1]-1],[s.hand[0]-1,s.hand[1]-1],.5,steel[3]);L(s.hand,s.hand,2.1,outline);L(s.hand,s.hand,1.3,steel[3])
+  renderKnight(p,s,t,a)
 }
 // Original practice automaton: hinged bronze/stone plates and a luminous target inset.
 export function drawSentinel(p:Painter,x:number,lean:number,flash:number,a:number){
