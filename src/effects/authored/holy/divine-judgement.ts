@@ -62,7 +62,6 @@ export default {
 
       const charge = ease(phase / 0.22)
       const descent = ease((phase - 0.20) / 0.20)
-      const impact = ease((phase - 0.40) / 0.18)
       const bloom = ease((phase - 0.48) / 0.20)
       const decay = clamp((phase - 0.72) / 0.24)
       const fade = (1 - decay) ** 2
