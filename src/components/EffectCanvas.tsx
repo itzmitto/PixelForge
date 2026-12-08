@@ -28,10 +28,14 @@ export function EffectCanvas({ effect, playing, loop = true, speed = 1, restart 
     const image = renderer && ctx.createImageData(...effect.size)
     ctx.imageSmoothingEnabled = false
     const state = playback.current
-    if (state.effect !== effect || state.restart !== restart) {
-      state.effect = effect
-      state.restart = restart
+    // Unified combat previews v1: keep the timeline when changing only the preview.
+    if (state.effect.id !== effect.id || state.restart !== restart) {
       state.elapsed = 0
+      state.restart = restart
+      state.frame = -1
+    }
+    if (state.effect !== effect) {
+      state.effect = effect
       state.frame = -1
     }
 

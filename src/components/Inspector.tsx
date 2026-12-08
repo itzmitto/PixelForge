@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronDown, Heart, Maximize, Minimize, Pause, Play, Repeat2, RotateCcw, X } from 'lucide-react'
-import { duration, effects } from '../effects/catalog.ts'
+import { duration, effects, combatPreviewFor } from '../effects/catalog.ts'
 import type { Effect } from '../effects/catalog.ts'
 import { FPS } from '../engine/pixels.ts'
 import { EffectCanvas } from './EffectCanvas.tsx'
@@ -65,6 +65,9 @@ function EffectControls({ effect, reducedMotion, onSelect, expanded, onExpand }:
   const [zoom, setZoom] = useState(1)
   const [background, setBackground] = useState('Pixel Stage')
   const [glow, setGlow] = useState(false)
+  // Unified combat previews v1
+  const [showCharacter, setShowCharacter] = useState(true)
+  const combatPreview = combatPreviewFor(effect)
   const [fullscreen, setFullscreen] = useState(false)
   const panel = useRef<HTMLDivElement>(null)
   const toggleButton = useRef<HTMLButtonElement>(null)
@@ -106,7 +109,7 @@ function EffectControls({ effect, reducedMotion, onSelect, expanded, onExpand }:
     <div className="inspector-body">
       <div className="preview-panel min-w-0" ref={panel} data-expanded={expanded}>
         <div className="inspector-stage" data-glow={glow} data-background={background} role="img" aria-label={effect.description}>
-          <EffectCanvas key={effect.id} effect={effect} playing={isPlaying} loop={loop} speed={speed} restart={restart} zoom={zoom} onEnd={onEnd} />
+          <EffectCanvas key={effect.id} effect={showCharacter ? combatPreview ?? effect : effect} playing={isPlaying} loop={loop} speed={speed} restart={restart} zoom={zoom} onEnd={onEnd} />
           <span className="inspector-res mono">{effect.size[0]} × {effect.size[1]} PX</span>
         </div>
         <div className="transport">
@@ -132,6 +135,7 @@ function EffectControls({ effect, reducedMotion, onSelect, expanded, onExpand }:
           <label>Background <span className="select-wrap"><select value={background} onChange={event => setBackground(event.target.value)}>{['Pixel Stage', 'Grid', 'Dark', 'Light', 'Checkerboard'].map(value => <option key={value}>{value}</option>)}</select><ChevronDown size={16} /></span></label>
           <label>Zoom <span className="select-wrap"><select value={zoom} onChange={event => setZoom(Number(event.target.value))}>{[0.75, 1, 1.25, 1.5, 2].map(value => <option key={value} value={value}>{Math.round(value * 100)}%</option>)}</select><ChevronDown size={16} /></span></label>
         </div>
+        {combatPreview && <label className="glow-field"><input type="checkbox" checked={showCharacter} onChange={event => setShowCharacter(event.target.checked)} /> Show character</label>}
         <label className="glow-field"><input type="checkbox" checked={glow} onChange={event => setGlow(event.target.checked)} /> Preview glow</label>
       </div>
     </div>

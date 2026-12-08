@@ -1,4 +1,5 @@
 import { authored } from './authored.generated.ts'
+import { aureateAegisPreview } from './authored/holy/aureate-aegis.ts'
 import type { RasterEffect } from '../engine/program.ts'
 import { fitArt, FPS } from '../engine/pixels.ts'
 import type { DrawEffect, Palette, Resolution } from '../engine/pixels.ts'
@@ -86,7 +87,7 @@ function define(
   return { id, name, category, tags, description, size, span, frames, poster: Math.floor(frames * pose), loop, palette, draw }
 }
 
-export const effects: readonly Effect[] = [
+const catalogEntries: readonly Effect[] = [
   define('fireball', 'Fireball', 'Fire', ['Projectiles'], 'A molten projectile with a white-hot core, a ragged flame trail, and drifting embers.', 1.2, 0.53, small, 1, palettes.fire, fitArt(fireball, legacy)),
   define('fire-tornado', 'Fire Tornado', 'Fire', ['Wind'], 'A twisting column of flame that lifts sparks and smoke from a scorched ground ring.', 2.4, 0.25, standard, 1, palettes.fire, fitArt(tornado, legacy), true),
   define('firestorm', 'Firestorm', 'Fire', ['Projectiles', 'Impacts'], 'A staggered volley of meteors that break into sparks and smoke on impact.', 2.6, 0.32, panorama, 2, palettes.fire, firestorm, true),
@@ -129,6 +130,39 @@ export const effects: readonly Effect[] = [
   define('ground-explosion', 'Ground Explosion', 'Explosions', ['Impacts'], 'A fissure flashes, throws a low sheet of flame and sends debris across the ground.', 2.2, 0.29, panorama, 3, palettes.fire, groundExplosion),
   ...authored,
 ]
+
+// Unified combat previews v1
+// Keep the original VFX IDs stable for exports and saved selections.
+const previewPairs = [
+  ['rune-breaker-volley', 'rune-breaker-combat', 'Rune Breaker'],
+  ['shadow-assassination-vfx', 'shadow-assassination-combat', 'Shadow Assassination'],
+  ['thunder-execution-vfx', 'thunder-execution-combat', 'Thunder Execution'],
+  ['divine-protection-vfx', 'divine-protection-combat', 'Divine Protection'],
+] as const
+const previewVariants = new Map<string, Effect>()
+const canonicalEntries = new Map<string, Effect>()
+const hiddenPreviews = new Set<string>()
+for (const [id, previewId, name] of previewPairs) {
+  const base = catalogEntries.find(item => item.id === id)
+  const preview = catalogEntries.find(item => item.id === previewId)
+  if (!base || !preview) continue
+  // Do not combine incompatible or incomplete local variants.
+  if (base.category !== preview.category || base.frames !== preview.frames ||
+      base.loop !== preview.loop || base.size.some((v, i) => v !== preview.size[i])) continue
+  const tags = [...new Set([...base.tags, ...preview.tags])]
+  const description = base.description.replace(/ VFX only, without characters\.$/, '')
+  canonicalEntries.set(id, { ...base, name, tags, description })
+  previewVariants.set(id, { ...preview, id, name, tags, description })
+  hiddenPreviews.add(previewId)
+}
+previewVariants.set('aureate-aegis', aureateAegisPreview)
+export const effects: readonly Effect[] = catalogEntries
+  .filter(item => !hiddenPreviews.has(item.id))
+  .map(item => canonicalEntries.get(item.id) ?? item)
+
+export function combatPreviewFor(effect: Effect): Effect | undefined {
+  return previewVariants.get(effect.id)
+}
 
 export const featured = effects[1]
 
