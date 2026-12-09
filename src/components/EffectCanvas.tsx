@@ -1,9 +1,9 @@
 import { useEffect, useImperativeHandle, useRef } from 'react'
 import type { CSSProperties, RefObject } from 'react'
+import { watchViewport } from '../engine/visibility.ts'
 import { animateWhileVisible, frameAt } from '../engine/playback.ts'
 import { FPS, renderFrame } from '../engine/pixels.ts'
-import type { Palette, Resolution } from '../engine/pixels.ts'
-import { Raster } from '../engine/painter.ts'
+import type { Palette } from '../engine/pixels.ts'
 import { createRasterRenderer } from '../engine/program.ts'
 import type { Effect } from '../effects/catalog.ts'
 
@@ -14,26 +14,12 @@ interface Props {
   speed?: number
   restart?: number
   zoom?: number
-  gallery?: boolean
   characters?: boolean
   palette?: Palette
   shake?: boolean
   ref?: RefObject<((frame: number) => void) | null>
   onFrame?: (frame: number) => void
   onEnd?: () => void
-}
-
-const galleryBuffers = new Map<string, { raster: Raster; image: ImageData }>()
-function galleryBuffer(size: Resolution) {
-  const key = size.join('x')
-  let buffer = galleryBuffers.get(key)
-  if (buffer) galleryBuffers.delete(key)
-  else {
-    buffer = { raster: new Raster(size), image: new ImageData(...size) }
-    if (galleryBuffers.size >= 4) galleryBuffers.delete(galleryBuffers.keys().next().value!)
-  }
-  galleryBuffers.set(key, buffer)
-  return buffer
 }
 
 export function combatStageStyle(effect: Effect, zoom = 1): CSSProperties | undefined {
@@ -45,7 +31,7 @@ export function combatStageStyle(effect: Effect, zoom = 1): CSSProperties | unde
   } as CSSProperties
 }
 
-export function EffectCanvas({ effect, playing, loop = true, speed = 1, restart = 0, zoom = 1, gallery = false,
+export function EffectCanvas({ effect, playing, loop = true, speed = 1, restart = 0, zoom = 1,
   characters = false, palette = effect.palette, shake = false, ref, onFrame, onEnd }: Props) {
   const fps = 'program' in effect ? effect.fps ?? FPS : FPS
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -56,12 +42,11 @@ export function EffectCanvas({ effect, playing, loop = true, speed = 1, restart 
 
   useEffect(() => {
     const canvas = canvasRef.current
-    const ctx = canvas?.getContext('2d')
-    if (!canvas || !ctx) return
-
-    const renderer = 'program' in effect ? createRasterRenderer(effect, { characters, palette }, gallery ? () => galleryBuffer(effect.size).raster : undefined) : undefined
-    const image = renderer && !gallery ? ctx.createImageData(...effect.size) : undefined
-    ctx.imageSmoothingEnabled = false
+    if (!canvas) return
+    let ctx: CanvasRenderingContext2D | null = null
+    let renderer: ReturnType<typeof createRasterRenderer> | undefined
+    let image: ImageData | undefined
+    let visible = false
     const state = playback.current
     if (state.effect.id !== effect.id || state.restart !== restart) {
       state.elapsed = 0
@@ -73,14 +58,23 @@ export function EffectCanvas({ effect, playing, loop = true, speed = 1, restart 
     const total = effect.frames * 1000 / fps
 
     function draw(delta: number) {
+      if (!visible || document.hidden) return
+      if (!ctx) {
+        ctx = canvas!.getContext('2d')
+        if (!ctx) return
+        ctx.imageSmoothingEnabled = false
+        if ('program' in effect) {
+          renderer = createRasterRenderer(effect,{ characters,palette })
+          image = ctx.createImageData(...effect.size)
+        }
+      }
       state.elapsed = Math.min(loop ? Infinity : total, state.elapsed + delta * speed)
-      const nativeFrame = frameAt(state.elapsed, effect.frames, loop, fps)
-      const frame = gallery && delta > 0 ? nativeFrame - nativeFrame % 2 : nativeFrame
+      const frame = frameAt(state.elapsed, effect.frames, loop, fps)
       if (loop) state.elapsed %= total
       if (frame !== previous) {
         previous = frame
         if (renderer) {
-          const output = image ?? galleryBuffer(effect.size).image
+          const output = image!
           renderer.render(frame).composite(output.data)
           ctx!.putImageData(output, 0, 0)
         } else if ('draw' in effect) {
@@ -98,17 +92,28 @@ export function EffectCanvas({ effect, playing, loop = true, speed = 1, restart 
 
     seek.current = frame => {
       state.elapsed = (Math.max(0, Math.min(effect.frames - 1, frame)) + 0.00001) * 1000 / fps
-      draw(0)
+      previous = -1
+      if (canvas!.getClientRects().length && (!playing || visible)) draw(0)
     }
 
-    draw(0)
-    const stop = playing ? animateWhileVisible(canvas, draw) : undefined
+    const subscription = playing ? animateWhileVisible(canvas, delta=>{
+      visible = true
+      draw(delta)
+    },{ fps,onVisibility:inView=>{visible=inView} }) : undefined
+    const stop = playing ? undefined : watchViewport(canvas,inView=>{
+      visible = inView
+      if (inView) draw(0)
+    })
+    const refresh = () => { if (!playing && visible) draw(0) }
+    if (!playing) document.addEventListener('visibilitychange',refresh)
     return () => {
+      subscription?.stop()
       stop?.()
+      if (!playing) document.removeEventListener('visibilitychange',refresh)
       seek.current = () => {}
       canvas.style.translate = ''
     }
-  }, [effect, playing, loop, speed, restart, onEnd, gallery, characters, palette, onFrame, shake, fps])
+  }, [effect, playing, loop, speed, restart, onEnd, characters, palette, onFrame, shake, fps])
 
   return <canvas aria-hidden="true" ref={canvasRef} width={effect.size[0]} height={effect.size[1]} style={{ scale: zoom }} />
 }

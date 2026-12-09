@@ -3,3 +3,5 @@ dist/
 *.local
 records/
 src/effects/authored.generated.ts
+
+src/effects/library.generated.ts

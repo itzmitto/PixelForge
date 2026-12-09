@@ -4,7 +4,6 @@ import type { Effect } from '../effects/catalog.ts'
 import { exportModes, exportRates, frameCounts, renderSets, standardExport } from '../engine/export/atlas.ts'
 import type { AtlasOptions } from '../engine/export/atlas.ts'
 import type { Presentation } from '../engine/program.ts'
-import { exportAnimation } from '../engine/sprite-export.ts'
 import { SelectField } from './SelectField.tsx'
 
 interface Props { effect: Effect; presentation: Presentation; studio: boolean }
@@ -17,6 +16,7 @@ export function ExportControls({ effect,presentation,studio }: Props) {
   async function save(){
     setBusy(true);setError('')
     try {
+      const { exportAnimation }=await import('../engine/sprite-export.ts')
       const file=await exportAnimation(effect,presentation,studio ? values : {...values,set:'combat',separated:false})
       const url=URL.createObjectURL(file.data)
       const link=document.createElement('a')

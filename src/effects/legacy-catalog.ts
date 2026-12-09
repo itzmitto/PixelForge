@@ -1,0 +1,74 @@
+import { fireball } from './fireball-combat.ts'
+import { fitArt, FPS } from '../engine/pixels.ts'
+import type { DrawEffect, Palette, Resolution } from '../engine/pixels.ts'
+import { explosion, firestorm, pillar, tornado } from './fire.ts'
+import { arcane, chain, lightningBeam, orb, portal, strike, thunderstorm } from './energy.ts'
+import { blizzard, frozenOrb, iceSpike, nova, shards } from './ice.ts'
+import { breath, flameWave, groundExplosion, inferno, meteor } from './pyro.ts'
+import { earthquake, rockBarrage, rockSpike, sandstorm } from './terrain.ts'
+import { aquaBeam, tidalWave, waterBlast, waterVortex } from './water.ts'
+import { airBurst, airTornado, windSlash } from './wind.ts'
+import { arcaneCircle, darkSlash, divineBeam, holyExplosion, magicMissile, manaExplosion, voidExplosion } from './magic.ts'
+
+
+const compact = [64, 64] as const
+const small = [96, 96] as const
+const standard = [128, 128] as const
+const large = [192, 192] as const
+const panorama = [256, 128] as const
+const legacy: Resolution = [112, 82]
+
+import { palettes } from './taxonomy.ts'
+import type { Category, Effect, Element } from './taxonomy.ts'
+
+function define(
+  id: string, name: string, category: Element, tags: Category[], description: string,
+  duration: number, pose: number, size: Resolution, span: Effect['span'],
+  palette: Palette, draw: DrawEffect, loop = false,
+): Effect {
+  const frames = Math.round(duration * FPS)
+  return { id, name, category, tags, description, size, span, frames, poster: Math.floor(frames * pose), loop, palette, draw }
+}
+
+export const legacyEffects: readonly Effect[] = [
+  fireball,
+  define('fire-tornado', 'Fire Tornado', 'Fire', ['Wind'], 'A twisting column of flame that lifts sparks and smoke from a scorched ground ring.', 2.4, 0.25, standard, 1, palettes.fire, fitArt(tornado, legacy), true),
+  define('firestorm', 'Firestorm', 'Fire', ['Projectiles', 'Impacts'], 'A staggered volley of meteors that break into sparks and smoke on impact.', 2.6, 0.32, panorama, 2, palettes.fire, firestorm, true),
+  define('flame-pillar', 'Flame Pillar', 'Fire', ['Impacts'], 'A ground flash erupts into a narrow column of layered flame before cooling to embers.', 1.8, 0.37, standard, 1, palettes.fire, fitArt(pillar, legacy)),
+  define('fire-breath', 'Fire Breath', 'Fire', [], 'A narrow jet fans into a turbulent cone of hot vapor and embers.', 1.9, 0.43, standard, 1, palettes.fire, breath),
+  define('meteor', 'Meteor', 'Fire', ['Projectiles', 'Impacts'], 'A cracked molten stone falls on a marked point and sends a mushroom of smoke and sparks skyward.', 2.2, 0.55, panorama, 2, palettes.fire, meteor),
+  define('flame-wave', 'Flame Wave', 'Fire', ['Melee'], 'A curling crest of flame races low across the ground, leaving a short chain of embers.', 1.5, 0.46, standard, 1, palettes.fire, flameWave),
+  define('inferno', 'Inferno', 'Fire', ['Impacts'], 'A bed of coals ignites into overlapping curtains of fire and rising smoke.', 2.8, 0.38, panorama, 3, palettes.fire, inferno),
+  define('lightning-strike', 'Lightning Strike', 'Lightning', ['Impacts'], 'A branching bolt strikes the ground, leaving a widening ring and scattered blue sparks.', 1.2, 0.16, standard, 1, palettes.electric, fitArt(strike, legacy)),
+  define('chain-lightning', 'Chain Lightning', 'Lightning', [], 'A staggered electrical arc jumps across five targets, leaving a charge at each contact.', 1.6, 0.49, standard, 1, palettes.electric, fitArt(chain, legacy)),
+  define('electric-orb', 'Electric Orb', 'Lightning', ['Character Effects'], 'A hovering sphere of charge with orbiting traces and unstable electrical filaments.', 2, 0.34, small, 1, palettes.electric, fitArt(orb, legacy), true),
+  define('thunderstorm', 'Thunderstorm', 'Lightning', ['Impacts'], 'An illuminated storm cloud drops rain and a staggered sequence of branching bolts.', 3, 0.42, large, 2, palettes.electric, thunderstorm),
+  define('lightning-beam', 'Lightning Beam', 'Lightning', ['Impacts'], 'A charged muzzle fires a long, unstable arc that branches along its path.', 1.8, 0.46, panorama, 2, palettes.electric, lightningBeam),
+  define('frost-nova', 'Frost Nova', 'Ice', ['Impacts'], 'A low ring of frost expands outward and raises a crown of cold crystals.', 1.5, 0.35, standard, 1, palettes.ice, fitArt(nova, legacy)),
+  define('ice-shards', 'Ice Shards', 'Ice', [], 'A line of faceted ice spikes breaks through the ground and scatters frozen splinters.', 1.8, 0.42, standard, 1, palettes.ice, fitArt(shards, legacy)),
+  define('blizzard', 'Blizzard', 'Ice', [], 'Two layers of snow and long wind-driven streaks cross a drifting cloud bank.', 2.6, 0.29, panorama, 2, palettes.ice, blizzard, true),
+  define('ice-spike', 'Ice Spike', 'Ice', ['Impacts'], 'A central frozen spear punches upward, flanked by smaller breaking shards.', 1.5, 0.41, small, 1, palettes.ice, iceSpike),
+  define('frozen-orb', 'Frozen Orb', 'Ice', ['Character Effects'], 'A slowly turning snow crystal sheds frost while hovering inside a halo.', 2.2, 0.33, compact, 1, palettes.ice, frozenOrb, true),
+  define('water-blast', 'Water Blast', 'Water', ['Impacts'], 'A fan of water shoots upward, breaks into droplets and spreads into ripples.', 1.4, 0.31, standard, 1, palettes.water, waterBlast),
+  define('water-vortex', 'Water Vortex', 'Water', ['Character Effects'], 'Foam ribbons spiral into a dark, shallow whirlpool.', 2.5, 0.37, standard, 1, palettes.water, waterVortex, true),
+  define('tidal-wave', 'Tidal Wave', 'Water', [], 'A breaking wall of water travels sideways with a bright curled lip and falling spray.', 1.9, 0.43, panorama, 2, palettes.water, tidalWave),
+  define('aqua-beam', 'Aqua Beam', 'Water', ['Projectiles'], 'A pressurized stream carries rotating cross-sections toward a bright splash.', 1.7, 0.44, panorama, 2, palettes.water, aquaBeam),
+  define('earthquake', 'Earthquake', 'Earth', ['Impacts'], 'A horizontal field splits into shaking rock slabs, dust and spreading seismic rings.', 2.3, 0.47, panorama, 2, palettes.earth, earthquake),
+  define('rock-spike', 'Rock Spike', 'Earth', ['Impacts'], 'Jagged slabs force their way out of a spreading fault.', 1.5, 0.41, standard, 1, palettes.earth, rockSpike),
+  define('rock-barrage', 'Rock Barrage', 'Earth', ['Projectiles'], 'Six spinning stones cross the stage at different heights, leaving dusty wakes.', 2, 0.37, standard, 1, palettes.earth, rockBarrage),
+  define('sandstorm', 'Sandstorm', 'Earth', [], 'Long sand streaks braid through a low, slowly churning dust cloud.', 2.8, 0.42, panorama, 2, palettes.earth, sandstorm, true),
+  define('wind-slash', 'Wind Slash', 'Wind', ['Melee'], 'A pale crescent cuts forward and breaks into fast directional trails.', 1.1, 0.31, small, 1, palettes.wind, windSlash),
+  define('tornado', 'Tornado', 'Wind', [], 'Stacked wind ribbons and orbiting dust form a gently leaning funnel.', 2.5, 0.38, large, 2, palettes.wind, airTornado, true),
+  define('air-burst', 'Air Burst', 'Wind', ['Impacts'], 'Compressed air opens into staggered, flattened shockwaves.', 1.4, 0.32, panorama, 3, palettes.wind, airBurst),
+  define('arcane-blast', 'Arcane Blast', 'Arcane', ['Impacts'], 'A rotating sigil charges into a bright cross-flash and releases a ring of magic.', 1.8, 0.48, standard, 1, palettes.arcane, fitArt(arcane, legacy)),
+  define('magic-missile', 'Magic Missile', 'Arcane', ['Projectiles'], 'Three bright missiles weave over one another as their trails twist in flight.', 1.5, 0.57, small, 1, palettes.arcane, magicMissile),
+  define('mana-explosion', 'Mana Explosion', 'Arcane', ['Impacts'], 'A collapsing charge launches broad angular shards in an expanding violet starburst.', 1.9, 0.54, large, 2, palettes.arcane, manaExplosion),
+  define('arcane-circle', 'Arcane Circle', 'Arcane', ['Character Effects'], 'A rotating floor seal lifts glyphs and motes in a column.', 2.8, 0.37, large, 2, palettes.arcane, arcaneCircle, true),
+  define('shadow-portal', 'Shadow Portal', 'Shadow', ['Portals'], 'An unstable rift with a dark center, a rolling rim, and escaping violet motes.', 2.8, 0.42, standard, 2, palettes.shadow, fitArt(portal, legacy), true),
+  define('dark-slash', 'Dark Slash', 'Shadow', ['Melee'], 'Overlapping purple crescents sweep around a dark center and peel into fragments.', 1.2, 0.41, standard, 2, palettes.shadow, darkSlash),
+  define('void-explosion', 'Void Explosion', 'Shadow', ['Impacts'], 'Matter spirals into a singularity before a ragged ring sends it back outward.', 2.1, 0.63, large, 2, palettes.shadow, voidExplosion),
+  define('divine-beam', 'Divine Beam', 'Holy', ['Impacts'], 'A runic seal marks the ground before a tapered column of gold and white descends.', 2, 0.44, large, 3, palettes.holy, divineBeam),
+  define('holy-explosion', 'Holy Explosion', 'Holy', ['Impacts'], 'A sunburst of bright wedges opens into golden rings and distant sparks.', 1.7, 0.39, large, 3, palettes.holy, holyExplosion),
+  define('explosion', 'Explosion', 'Explosions', ['Impacts'], 'A hot blast separates into tumbling lobes, flying debris, and a rising smoke cloud.', 1.8, 0.29, large, 3, palettes.fire, explosion),
+  define('ground-explosion', 'Ground Explosion', 'Explosions', ['Impacts'], 'A fissure flashes, throws a low sheet of flame and sends debris across the ground.', 2.2, 0.29, panorama, 3, palettes.fire, groundExplosion),
+]

@@ -1,4 +1,4 @@
-import { Leaf, FlaskConical, CircleDot, Crosshair, Droplet, Flame, Grid2X2, Moon, Mountain, Orbit, Sparkles, Snowflake, Sun, Swords, UserRound, Wind, Zap, Bomb } from 'lucide-react'
+import { Leaf, FlaskConical, CircleDot, Crosshair, Droplet, Flame, Grid2X2, Moon, Mountain, Orbit, Sparkles, Snowflake, Sun, Swords, UserRound, Wind, Zap, Bomb, Cpu, Ghost, Activity, CloudSun, Gauge, Gem, Aperture, Bird } from 'lucide-react'
 import type { Filter } from '../effects/catalog.ts'
 
 export const categoryIcons = {
@@ -21,6 +21,14 @@ export const categoryIcons = {
   Melee: Swords,
   Moves: Swords,
   Impacts: CircleDot,
+  'Sci-fi': Cpu,
+  'Spawn & Death': Ghost,
+  Status: Activity,
+  Weather: CloudSun,
+  UI: Gauge,
+  Pickups: Gem,
+  Transitions: Aperture,
+  Critters: Bird,
   Portals: Orbit,
   'Character Effects': UserRound,
 } satisfies Record<Filter, typeof Flame>

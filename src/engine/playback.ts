@@ -1,66 +1,93 @@
 import { FPS } from './pixels.ts'
+import { watchViewport } from './visibility.ts'
 
 export function frameAt(elapsedMs: number, frames: number, loop: boolean, fps = FPS) {
   const index = Math.floor(elapsedMs * fps / 1000)
   return loop ? index % frames : Math.min(index, frames - 1)
 }
 
+export const enum PlaybackPriority { Editor, Focus, Gallery }
 type Tick = (delta: number) => void
-const visible = new Set<Tick>()
-let request = 0
-let previous = 0
+interface PreviewOptions {
+  fps?: number
+  priority?: PlaybackPriority
+  root?: Element | Document | null
+  onVisibility?: (visible: boolean) => void
+}
+interface Playback {
+  draw: Tick
+  fps: number
+  priority: PlaybackPriority
+  time: number
+  visible: boolean
+}
 
-function schedule() {
-  if (visible.size && !document.hidden && !request) request = requestAnimationFrame(tick)
+const active = [new Set<Playback>(),new Set<Playback>(),new Set<Playback>()]
+let subscriptions = 0
+let request = 0
+let budget = 8
+let galleryLimit = 12
+
+export function configurePreviewBudget(limit: number, milliseconds: number) {
+  galleryLimit = limit
+  budget = milliseconds
+}
+
+function sync() {
+  const running = !document.hidden && active.some(queue=>queue.size)
+  if (running && !request) request = requestAnimationFrame(tick)
+  if (!running && request) {
+    cancelAnimationFrame(request)
+    request = 0
+  }
+  if (document.hidden) for (const queue of active) for (const job of queue) job.time = 0
 }
 
 function tick(now: number) {
   request = 0
-  const delta = previous ? Math.min(100, now - previous) : 0
-  previous = now
-  for (const draw of visible) draw(delta)
-  schedule()
-}
-
-function pauseIfIdle() {
-  if (visible.size && !document.hidden) return
-  cancelAnimationFrame(request)
-  request = 0
-  previous = 0
-}
-
-const callbacks = new Map<Element, Tick>()
-let observer: IntersectionObserver | undefined
-
-function visibilityChanged() {
-  pauseIfIdle()
-  schedule()
-}
-
-export function animateWhileVisible(canvas: HTMLCanvasElement, draw: Tick) {
-  if (!observer) {
-    observer = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        const callback = callbacks.get(entry.target)
-        if (!callback) continue
-        if (entry.isIntersecting) visible.add(callback)
-        else visible.delete(callback)
-      }
-      visibilityChanged()
-    })
-    document.addEventListener('visibilitychange', visibilityChanged)
-  }
-  callbacks.set(canvas, draw)
-  observer.observe(canvas)
-  return () => {
-    observer?.unobserve(canvas)
-    callbacks.delete(canvas)
-    visible.delete(draw)
-    pauseIfIdle()
-    if (!callbacks.size) {
-      observer?.disconnect()
-      observer = undefined
-      document.removeEventListener('visibilitychange', visibilityChanged)
+  if (document.hidden) return
+  const started = performance.now()
+  let previews = 0
+  for (const [priority,queue] of active.entries()) {
+    for (const job of queue) {
+      if (priority >= PlaybackPriority.Focus && previews++ >= galleryLimit) break
+      const delta = job.time ? now-job.time : 0
+      if (job.time && delta+1 < 1000/job.fps) continue
+      if (priority === PlaybackPriority.Gallery && performance.now()-started > budget) break
+      job.time = now
+      job.draw(Math.min(delta,Math.max(80,1000/job.fps*1.35)))
     }
+  }
+  sync()
+}
+
+export function animateWhileVisible(element: HTMLElement, draw: Tick, options: PreviewOptions = {}) {
+  const job: Playback = { draw,time:0,visible:false,fps:options.fps ?? 60,priority:options.priority ?? PlaybackPriority.Editor }
+  const stop = watchViewport(element, visible=>{
+    job.visible = visible
+    job.time = 0
+    if (visible) {
+      active[job.priority].add(job)
+
+    } else active[job.priority].delete(job)
+    options.onVisibility?.(visible)
+    sync()
+  },options.root)
+  if (!subscriptions++) document.addEventListener('visibilitychange',sync)
+  return {
+    priority(next: PlaybackPriority, fps: number) {
+      if (job.priority !== next) {
+        active[job.priority].delete(job)
+        job.priority = next
+        if (job.visible) active[next].add(job)
+      }
+      job.fps = fps
+    },
+    stop() {
+      stop()
+      active[job.priority].delete(job)
+      if (!--subscriptions) document.removeEventListener('visibilitychange',sync)
+      sync()
+    },
   }
 }

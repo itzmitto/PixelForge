@@ -1,28 +1,40 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Download, Flame, Grid2X2, Heart, Moon, Pause, Play, Search, SlidersHorizontal, Sun, X } from 'lucide-react'
 import { Feature, Gallery } from './components/Gallery.tsx'
-import { Inspector } from './components/Inspector.tsx'
+import { PerformanceSettings } from './components/PerformanceSettings.tsx'
+import { configurePreviewBudget } from './engine/playback.ts'
+import { library, featuredPreview as featured, searchLibrary } from './effects/library.ts'
+import type { LibraryEntry } from './effects/library.ts'
 import { categoryIcons } from './components/icons.ts'
-import { effects, elements, featured, filterEffects, matchesCategory, tags } from './effects/catalog.ts'
-import type { Effect, Filter } from './effects/catalog.ts'
-import { usePreferences, useReducedMotion } from './state.ts'
+import { elements, matchesCategory, tags } from './effects/taxonomy.ts'
+import type { Filter } from './effects/taxonomy.ts'
+import { performanceModes, usePreferences, useReducedMotion } from './state.ts'
+
+const Inspector = lazy(()=>import('./components/Inspector.tsx').then(module=>({default:module.Inspector})))
 
 const filters = ['All Effects', ...elements, ...tags] as const
-const counts = Object.fromEntries(filters.map(filter => [filter, effects.filter(effect => matchesCategory(effect, filter)).length]))
+const counts = Object.fromEntries(filters.map(filter => [filter, library.filter(effect => matchesCategory(effect, filter)).length]))
 
 export function App() {
-  const { theme, favorites, toggleTheme, toggleFavorite } = usePreferences()
+  const { theme, favorites, toggleTheme, toggleFavorite, gallery, setGallery } = usePreferences()
   const reducedMotion = useReducedMotion()
   const [category, setCategory] = useState<Filter>('All Effects')
   const [query, setQuery] = useState('')
   const [onlyFavorites, setOnlyFavorites] = useState(false)
-  const [motionOverride, setMotionOverride] = useState<boolean | null>(null)
-  const [selected, setSelected] = useState<Effect | null>(null)
+  const [sort,setSort] = useState('catalog')
+  const [selected, setSelected] = useState<LibraryEntry | null>(null)
   const lastEffect = useRef(featured)
   const search = useRef<HTMLInputElement>(null)
-  const live = motionOverride ?? !reducedMotion
+  const [motionOverride,setMotionOverride] = useState(false)
+  const live = gallery.animate && (!reducedMotion || motionOverride)
   const searching = Boolean(query.trim())
-  const filtered = filterEffects(category, query, onlyFavorites ? favorites : undefined)
+  const filtered = useMemo(()=>{
+    const shown=searchLibrary(category,query,onlyFavorites?favorites:undefined)
+    if (sort==='name') shown.sort((a,b)=>a.name.localeCompare(b.name))
+    if (sort==='duration') shown.sort((a,b)=>a.seconds-b.seconds)
+    return shown
+  },[category,query,onlyFavorites,favorites,sort])
+  useEffect(()=>configurePreviewBudget(gallery.max,performanceModes[gallery.mode].budget),[gallery.max,gallery.mode])
 
   useEffect(() => {
     function focusSearch(event: KeyboardEvent) {
@@ -47,10 +59,10 @@ export function App() {
     setQuery('')
   }
 
-  function openEffect(effect: Effect) {
+  const openEffect = useCallback((effect: LibraryEntry) => {
     lastEffect.current = effect
     setSelected(effect)
-  }
+  },[])
 
   return (
     <>
@@ -68,7 +80,7 @@ export function App() {
             <button aria-current={onlyFavorites && !selected ? 'page' : undefined} onClick={() => browse(true)}><Heart size={15} /><span>Favorites</span>{favorites.size > 0 && <small className="favorite-count mono">{favorites.size}</small>}</button>
           </nav>
           <div className="top-tools flex items-center">
-            <span className="library-total mono">{effects.length}<span> effects</span></span>
+            <span className="library-total mono">{library.length}<span> effects</span></span>
             <div className="search-field">
               <Search size={16} aria-hidden="true" />
               <input ref={search} type="search" aria-label="Search effects" placeholder="Search effects…" value={query} onChange={event => { setQuery(event.target.value); window.scrollTo(0, 0) }} />
@@ -86,14 +98,15 @@ export function App() {
       </header>
 
       <main className="main" id="main">
-        {!onlyFavorites && !searching && category === 'All Effects' && <Feature animate={live && !selected} onOpen={openEffect} />}
+        {!onlyFavorites && !searching && category === 'All Effects' && <Feature settings={gallery} animate={live && !selected} onOpen={openEffect} />}
         <div className="library-toolbar">
-          <button className="live-button mono" aria-pressed={live} onClick={() => setMotionOverride(!live)}>{live ? <Pause size={13} /> : <Play size={13} />}<span>{live ? 'Live previews' : 'Previews paused'}</span></button>
+          <button className="live-button mono" aria-pressed={live} onClick={() => {setMotionOverride(!live);setGallery({...gallery,animate:!live})}}>{live ? <Pause size={13} /> : <Play size={13} />}<span>{live ? 'Live previews' : 'Previews paused'}</span></button>
+          <PerformanceSettings settings={gallery} change={setGallery} sort={sort} setSort={setSort} />
         </div>
-        <Gallery category={category} title={onlyFavorites ? 'Favorites' : searching ? 'Search results' : category} shown={filtered} favorites={favorites} animate={live && !selected} onlyFavorites={onlyFavorites} search={searching} onOpen={openEffect} onFavorite={toggleFavorite} onReset={() => browse()} />
-        <footer className="main-footer mono">PixelForge <span aria-hidden="true">/</span> {effects.length} procedural effects</footer>
+        <Gallery settings={gallery} category={category} title={onlyFavorites ? 'Favorites' : searching ? 'Search results' : category} shown={filtered} favorites={favorites} animate={live && !selected} onlyFavorites={onlyFavorites} search={searching} onOpen={openEffect} onFavorite={toggleFavorite} onReset={() => browse()} />
+        <footer className="main-footer mono">PixelForge <span aria-hidden="true">/</span> {library.length} procedural effects</footer>
       </main>
-      {selected && <Inspector effect={selected} favorite={favorites.has(selected.id)} reducedMotion={reducedMotion} onSelect={openEffect} onClose={() => setSelected(null)} onFavorite={() => toggleFavorite(selected.id)} />}
+      {selected && <Suspense fallback={<div className="editor-loading" role="status">Opening editor…</div>}><Inspector entry={selected} favorite={favorites.has(selected.id)} reducedMotion={reducedMotion} onSelect={openEffect} onClose={() => setSelected(null)} onFavorite={() => toggleFavorite(selected.id)} /></Suspense>}
     </>
   )
 }

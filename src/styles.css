@@ -369,3 +369,12 @@ body:has(.inspector[open]) { overflow: hidden; }
 .inspector-group small { color: var(--text); font-weight: 500; }
 .swatches input[type="color"] { width: 22px; height: 21px; padding: 0; cursor: pointer; border: 1px solid var(--line); border-radius: 3px; background: transparent; }
 .swatches input[type="color"]::-webkit-color-swatch-wrapper { padding: 1px; }
+
+.sprite-preview { display: contents; }
+.effect-card { content-visibility: auto; contain-intrinsic-block-size: auto 180px; }
+.preview-settings { position: relative; z-index: 3; color: var(--muted); font-size: .75rem; }
+.preview-settings summary { cursor: pointer; padding: 5px 8px; }
+.preview-settings > div { position: absolute; right: 0; width: min(250px, 85vw); padding: 9px; border: 1px solid var(--line); background: var(--panel); border-radius: 5px; }
+.preview-settings label { display: flex; justify-content: space-between; align-items: center; gap: 7px; padding: 4px; }
+.preview-settings select, .preview-settings input[type="number"] { max-width: 100px; color: var(--text); background: var(--bg); border: 1px solid var(--line); padding-inline: 5px; }
+.editor-loading { position: fixed; inset: auto 12px 12px auto; z-index: 5; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); }

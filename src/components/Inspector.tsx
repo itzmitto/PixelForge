@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, Heart, Maximize, Minimize, Pause, Play, Repeat2, RotateCcw, StepBack, StepForward, X } from 'lucide-react'
-import { duration, effects, palettes } from '../effects/catalog.ts'
+import { duration, palettes } from '../effects/taxonomy.ts'
+import { findEntry, library, loadEffect } from '../effects/library.ts'
+import type { LibraryEntry } from '../effects/library.ts'
 import type { Effect } from '../effects/catalog.ts'
 import { FPS } from '../engine/pixels.ts'
 import type { Palette } from '../engine/pixels.ts'
@@ -13,17 +15,26 @@ import { combatStageStyle, EffectCanvas } from './EffectCanvas.tsx'
 import { categoryIcons } from './icons.ts'
 
 interface Props {
-  effect: Effect
+  entry: LibraryEntry
   favorite: boolean
   reducedMotion: boolean
   onClose: () => void
   onFavorite: () => void
-  onSelect: (effect: Effect) => void
+  onSelect: (effect: LibraryEntry) => void
 }
 
-export function Inspector({ effect, favorite, reducedMotion, onClose, onFavorite, onSelect }: Props) {
+export function Inspector({ entry, favorite, reducedMotion, onClose, onFavorite, onSelect }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
+  const [loaded,setLoaded] = useState<{entry:LibraryEntry; effect?:Effect; error?:string}>()
+  useEffect(()=>{
+    let current=true
+    void loadEffect(entry).then(effect=>{ if(current)setLoaded({entry,effect}) },error=>{
+      if(current)setLoaded({entry,error:error instanceof Error?error.message:'Unable to load effect'})
+    })
+    return ()=>{current=false}
+  },[entry])
+  const effect=loaded?.entry===entry?loaded.effect:undefined
   const [expanded, setExpanded] = useState(false)
 
   useEffect(() => {
@@ -45,19 +56,21 @@ export function Inspector({ effect, favorite, reducedMotion, onClose, onFavorite
     }} onClick={event => { if (event.target === event.currentTarget) onClose() }}>
       <div className="inspector-inner">
         <header className="inspector-header">
-          <div><p className="eyebrow">EFFECT EDITOR</p><h2 id="inspector-title">{effect.name}</h2></div>
+          <div><p className="eyebrow">EFFECT EDITOR</p><h2 id="inspector-title">{entry.name}</h2></div>
           <div className="flex gap-2">
-            <button className="icon-button" aria-label={'Favorite ' + effect.name} aria-pressed={favorite} onClick={onFavorite}><Heart size={19} fill={favorite ? 'currentColor' : 'none'} /></button>
+            <button className="icon-button" aria-label={'Favorite ' + entry.name} aria-pressed={favorite} onClick={onFavorite}><Heart size={19} fill={favorite ? 'currentColor' : 'none'} /></button>
             <button className="icon-button" ref={closeButton} aria-label="Close inspector" onClick={onClose}><X size={21} /></button>
           </div>
         </header>
-        <EffectControls key={effect.id} effect={effect} reducedMotion={reducedMotion} onSelect={onSelect} expanded={expanded} onExpand={setExpanded} />
+        {effect ? <EffectControls key={effect.id} effect={effect} reducedMotion={reducedMotion} onSelect={onSelect} expanded={expanded} onExpand={setExpanded} />
+          : loaded?.entry===entry && loaded.error ? <p role="alert">{loaded.error}</p> : <p role="status">Loading {entry.name}…</p>}
       </div>
     </dialog>
   )
 }
 
-type ControlsProps = Pick<Props, 'effect' | 'reducedMotion' | 'onSelect'> & {
+type ControlsProps = Pick<Props, 'reducedMotion' | 'onSelect'> & {
+  effect:Effect
   expanded: boolean
   onExpand: (value: boolean) => void
 }
@@ -160,7 +173,7 @@ function EffectControls({ effect, reducedMotion, onSelect, expanded, onExpand }:
         </div>
       </div>
       <div className="inspector-settings">
-        <label>Spell or effect <span className="select-wrap"><select value={effect.id} onChange={event => { const next = effects.find(item => item.id === event.target.value); if (next) { setFinished(false); setRestart(0); onSelect(next) } }}>{effects.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</select><ChevronDown size={16} /></span></label>
+        <label>Spell or effect <span className="select-wrap"><select value={effect.id} onChange={event => { const next = findEntry(event.target.value); if (next) { setFinished(false); setRestart(0); onSelect(next) } }}>{library.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</select><ChevronDown size={16} /></span></label>
         <dl className="details mono">
           <div><dt>Category</dt><dd className="card-tag" data-category={effect.category}><Icon size={13} /> {effect.category}</dd></div>
           <div><dt>Resolution</dt><dd>{effect.size[0]} × {effect.size[1]} px</dd></div>

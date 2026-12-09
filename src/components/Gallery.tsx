@@ -1,10 +1,13 @@
 import { Heart, Play, SearchX } from 'lucide-react'
-import { descriptions, duration, effects, elements, featured } from '../effects/catalog.ts'
-import type { Effect, Filter } from '../effects/catalog.ts'
-import { combatStageStyle, EffectCanvas } from './EffectCanvas.tsx'
+import { descriptions, duration, elements } from '../effects/taxonomy.ts'
+import { featuredPreview as featured, library } from '../effects/library.ts'
+import type { LibraryEntry } from '../effects/library.ts'
+import type { GalleryPreferences } from '../state.ts'
+import type { Filter } from '../effects/taxonomy.ts'
+import { SpritePreview } from './SpritePreview.tsx'
 import { categoryIcons } from './icons.ts'
 
-export function Feature({ animate, onOpen }: { animate: boolean; onOpen: (effect: Effect) => void }) {
+export function Feature({ animate, onOpen, settings }: { animate: boolean; onOpen: (effect: LibraryEntry) => void; settings: GalleryPreferences }) {
   return (
     <section className="feature" aria-labelledby="feature-title">
       <div className="feature-copy">
@@ -19,7 +22,7 @@ export function Feature({ animate, onOpen }: { animate: boolean; onOpen: (effect
           <span className="feature-action"><Play size={11} fill="currentColor" /> Open preview</span>
         </span>
         <span className="reticle" aria-hidden="true" />
-        <EffectCanvas effect={featured} playing={animate} gallery />
+        <SpritePreview effect={featured} animate={animate} settings={settings} featured />
       </button>
     </section>
   )
@@ -28,17 +31,18 @@ export function Feature({ animate, onOpen }: { animate: boolean; onOpen: (effect
 interface GalleryProps {
   category: Filter
   title: string
-  shown: readonly Effect[]
+  shown: readonly LibraryEntry[]
   favorites: ReadonlySet<string>
   animate: boolean
+  settings: GalleryPreferences
   onlyFavorites: boolean
   search: boolean
-  onOpen: (effect: Effect) => void
+  onOpen: (effect: LibraryEntry) => void
   onFavorite: (id: string) => void
   onReset: () => void
 }
 
-export function Gallery({ category, title, shown, favorites, animate, onlyFavorites, search, onOpen, onFavorite, onReset }: GalleryProps) {
+export function Gallery({ category, title, shown, favorites, animate, settings, onlyFavorites, search, onOpen, onFavorite, onReset }: GalleryProps) {
   const overview = !onlyFavorites && !search && category === 'All Effects'
   const groups = overview ? elements.map(element => ({
     title: element, description: descriptions[element], effects: shown.filter(effect => effect.category === element),
@@ -48,7 +52,7 @@ export function Gallery({ category, title, shown, favorites, animate, onlyFavori
     effects: shown,
   }]
 
-  return groups.map((group, index) => {
+  return groups.filter(group=>!overview||group.effects.length).map((group, index) => {
     const headingId = 'gallery-title-' + index
     return (
       <section className="gallery-section" key={group.title} aria-labelledby={headingId}>
@@ -64,8 +68,11 @@ export function Gallery({ category, title, shown, favorites, animate, onlyFavori
               return (
                 <article className="effect-card" data-span={effect.span} data-effect={effect.id} key={effect.id}>
                   <button className="card-open" aria-label={'Inspect ' + effect.name} onClick={() => onOpen(effect)}>
-                    <div className="card-stage" data-combat={effect.category === 'Moves' || undefined} style={effect.category === 'Moves' ? combatStageStyle(effect) : undefined}>
-                      <EffectCanvas effect={effect} characters={effect.category === 'Moves'} playing={animate} gallery />
+                    <div className="card-stage" data-combat={effect.category === 'Moves' || undefined} style={effect.category === 'Moves' && effect.origin ? {
+                      '--canvas-height-ratio': effect.size[1]/effect.size[0],
+                      '--ground-offset': effect.origin[1]/effect.size[1]-.5,
+                    } as import('react').CSSProperties : undefined}>
+                      <SpritePreview effect={effect} animate={animate} settings={settings} />
                       <span className="preview-icon"><Play size={13} fill="currentColor" /></span>
                     </div>
                     <div className="card-info">
@@ -84,7 +91,7 @@ export function Gallery({ category, title, shown, favorites, animate, onlyFavori
             {onlyFavorites && !favorites.size ? <Heart size={24} /> : <SearchX size={24} />}
             <h3>{onlyFavorites && !favorites.size ? 'No favorites yet' : 'No effects found'}</h3>
             <p>{onlyFavorites && !favorites.size ? 'Save an effect using the heart on its preview.' : 'Try a different search or category.'}</p>
-            <button className="secondary-button" onClick={onReset}>Browse all {effects.length} effects</button>
+            <button className="secondary-button" onClick={onReset}>Browse all {library.length} effects</button>
           </div>
         )}
       </section>
