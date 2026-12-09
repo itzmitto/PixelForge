@@ -5,7 +5,7 @@ import { noise, TAU } from '../../engine/pixels.ts'
 import type { Palette, Point, Resolution } from '../../engine/pixels.ts'
 import type { AuthoredEffect, Element, Category } from '../taxonomy.ts'
 import type { Motif } from '../repertoire/types.ts'
-import { statusPalette } from '../../engine/combat/scene.ts'
+import { statusPalette } from '../../engine/combat/palettes.ts'
 
 export const palettes = {
   ...statusPalette,
