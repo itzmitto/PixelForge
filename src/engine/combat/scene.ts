@@ -17,8 +17,8 @@ import type { Palette, Point } from '../pixels.ts'
 import { SIM_HZ } from '../program.ts'
 import type { Layer } from '../program.ts'
 import { clamp } from '../shapes.ts'
-import { preparePose, weaponMotion } from './choreography.ts'
-import type { StagedPose } from './choreography.ts'
+import { blendStaged, preparePose, weaponMotion } from './choreography.ts'
+import type { PoseBlend, StagedPose } from './choreography.ts'
 import { CombatParticles } from './particles.ts'
 import type { ParticleKind } from './particles.ts'
 import { standardCombat } from './settings.ts'
@@ -27,11 +27,12 @@ import { timeline, wallTime } from './timeline.ts'
 import type { Action, Marker } from './timeline.ts'
 import { transformPainter } from './transform.ts'
 
+import { statusPalette } from './palettes.ts'
+export { statusPalette } from './palettes.ts'
+
 export const actionSize = [256,144] as const
 export const actionOrigin = [128,110] as const
 
-import { statusPalette } from './palettes.ts'
-export { statusPalette } from './palettes.ts'
 
 const impactKind: Record<Status, TargetHit['kind']> = {
   physical: 'blade',fire:'fire',ice:'frost',lightning:'shock',water:'arrow',earth:'earth',
@@ -140,6 +141,7 @@ export function prepareScene(input: Action, settings: CombatSettings = standardC
   let tick=0,nextHit=0,nextStep=0
   let cachedTime = -1
   let current: StagedPose | undefined
+  let shown: StagedPose | undefined
   const enabled = new Set(settings.layers)
   const burstKind = settings.element === 'original' ? spell?.particle ?? statusParticles[status] : statusParticles[status]
 
@@ -182,8 +184,9 @@ export function prepareScene(input: Action, settings: CombatSettings = standardC
       const project=([x,y,z]: readonly [number,number,number]) => [Math.round(actionOrigin[0]+(x+rig.root)*(settings.facing==='left'?-1:1)),Math.round(actionOrigin[1]+y),Math.round(z)]
       return { weapon:project(rig.sockets.weapon), shield:project(rig.sockets.shield), cape:project(rig.sockets.cape) }
     },
+    currentPose: () => shown,
     shake: (time: number) => impactShake(time,history?.hits ?? []),
-    draw(painter: Painter, time: number, layer: Layer, palette: Palette, actors: boolean) {
+    draw(painter: Painter, time: number, layer: Layer, palette: Palette, actors: boolean, blend?: PoseBlend) {
       const t=Math.min(duration,Math.max(0,time))
       if(!clip && t>=duration-1e-6)return
       const u=progress(t)
@@ -200,7 +203,7 @@ export function prepareScene(input: Action, settings: CombatSettings = standardC
         current=poseNow(t)
         cachedTime=t
       }
-      const q=current!
+      const q=shown=blend ? blendStaged(blend.from,current!,blend.progress) : current!
       const trails=enabled.has(layer)
       if(layer==='back'){
         if(actors && settings.ground && enabled.has('ground')){

@@ -75,7 +75,7 @@ export function createAtlas(effect: Effect, presentation: Presentation, options:
   const native=scene?.duration ?? effect.frames/('program' in effect ? effect.fps ?? FPS : FPS)
   const duration=options.timing==='native' ? native : options.timing==='custom' ? options.seconds : options.count/fps
   if (!Number.isFinite(duration) || duration<.05 || duration>30) throw new RangeError('Duration must be between 0.05 and 30 seconds')
-  const count=integer('Frame count',options.timing==='frames' ? options.count : Math.ceil(duration*fps-1e-8),1,240)
+  const count=integer('Frame count',options.timing==='frames' ? options.count : Math.ceil(duration*fps-1e-8),1,options.timing==='frames'?240:720)
   const layout=spriteSheetLayout(count,width,height,integer('Columns',options.columns,1,240),padding)
   if (width*height>maxPixels || options.mode!=='frames' && (layout.width*layout.height>maxPixels || layout.width>16384 || layout.height>16384)) {
     throw new RangeError('Atlas is too large. Reduce scale, frame size, frame count, or padding.')
@@ -119,7 +119,7 @@ export function createAtlas(effect: Effect, presentation: Presentation, options:
       size:{w:layout.width,h:layout.height},scale:String(scale),
       frameTags:[{ name:animationId,from:0,to:count-1,direction:'forward' }],
       pixelforge:{
-        animationId,fps,frameCount:count,duration,nativeDuration:native,loop,loopMode:loop?'loop':'one-shot',pivot,
+        animationId,displayName:effect.name,fps,frameCount:count,duration,nativeDuration:native,loop,loopMode:loop?'loop':'one-shot',pivot,
         category:effect.category,element:scene?.status ?? effect.category,weapon:scene?.weapon,target:scene && !scene.animation ? settings.target : undefined,
         weaponSockets:sockets,phaseMarkers:markers,hitEvents:markers.filter(m=>m.type==='contact'),
         impactFrameIndices:markers.filter(m=>m.type==='contact').map(m=>m.frame),

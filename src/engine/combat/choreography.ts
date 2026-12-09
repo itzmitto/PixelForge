@@ -123,11 +123,36 @@ export function preparePose(action: Action, gear: Gear | undefined, target: Poin
     } else if (style === 'revive') {
       keys = [[0,prone],[release*.8,prone],[release+.07,{ ...crouch,roll:-.72,hand:[11,-9] },settle],
         [release+.19,crouch],[.75,chant],[.97,ready,settle],[1,ready]]
+    } else if (style === 'stomp'||style === 'pound') {
+      const leap = style === 'pound'
+      const loaded = pose({ ...crouch,root:-3,chest:[-3,-23],frontFoot:[5,-7] })
+      const strike = pose({ ...crouch,root:leap?13:6,chest:[4,-23],hand:[15,-8],rear:[10,-9],frontFoot:[12,-2] })
+      const raised = leap ? lift(chant,32) : pose({ ...aim,hip:[-2,-14],frontFoot:[9,-15],chest:[-3,-25] })
+      keys = [[0,ready],[release*.57,loaded],[release-.06,raised,smoothKey],
+        [release,strike,settle],[recovery,{ ...crouch,root:6 },smoothKey],[1,ready]]
+    } else if (style === 'recoil') {
+      const shots = spell.hits.map((hit,i)=>i===0?release:hit-.043)
+      keys = [[0,ready],[release*.6,{ ...aim,root:-1 },smoothKey]]
+      for(const [i,fire] of shots.entries()){
+        const next=shots[i+1]??.92
+        const large=gear?.weight && gear.weight>1.3
+        const q=large ? pose({ ...crouch,chest:[0,-23],hand:[17,-29],rear:[5,-26],rearDepth:6 }) : aim
+        keys.push([fire,q,settle],[fire+Math.min(.035,(next-fire)*.21),{...q,root:large?-10:-4,hand:[12,q.hand[1]-7],look:-.22},settle],
+          [fire+(next-fire)*.75,{...q,root:large?-7:-1 },smoothKey])
+      }
+      keys.push([1,ready,settle])
     } else {
       keys = [[0,ready],[release*.48,first,smoothKey],[release*.82,wind,smoothKey],[release,active,settle],
         [recovery,{ ...crouch, root: style === 'rush' ? 29 : 3 },smoothKey],[.97,ready,step(2,0)],[1,ready]]
     }
     rotation = [[0,-.72],[release*.78,-1.76],[release,gear?.grip === 'cast' ? -.64 : -.08],[recovery,-.93],[1,-.72]]
+    if (style === 'recoil') {
+      const shots = spell.hits.map((hit,i)=>i===0?release:hit-.043)
+      rotation = [[0,-.55],...shots.flatMap((fire,i): [number,number][]=>[
+        [fire,0],[fire+Math.min(.036,((shots[i+1]??.92)-fire)*.24),gear?.weight && gear.weight>1.3?-.33:-.71],
+        [fire+((shots[i+1]??.92)-fire)*.79,.02],
+      ]),[1,-.55]]
+    }
     if (isBow) bowRelease = release
   }
   return (progress: number, actionSeconds: number, cadence: PoseRate, smooth: boolean): StagedPose => {
@@ -151,4 +176,29 @@ export function preparePose(action: Action, gear: Gear | undefined, target: Poin
     const mainAngle = offStrike ? -1.02-angle*.86 : angle
     return { body:q, angle: mainAngle, offAngle, main, off, tip:weaponPoint(main,mainAngle,...strikePoint),offTip:weaponPoint(off,offAngle,...strikePoint),draw:bowDraw,shield }
   }
+}
+
+export interface PoseBlend { from: StagedPose; progress: number }
+
+export function blendStaged(from: StagedPose, to: StagedPose, progress: number): StagedPose {
+  const u=clamp(progress)
+  if (u===0)return from
+  if (u===1)return to
+  const rotate=(a:number,b:number)=>Math.atan2(Math.sin(b-a),Math.cos(b-a))
+  const target={...to.body,roll:(from.body.roll??0)+rotate(from.body.roll??0,to.body.roll??0)}
+  const body=poseAt([[0,from.body],[1,target,smoothKey]],u)
+  const amount=ease(u)
+  const angle=from.angle+rotate(from.angle,to.angle)*amount
+  const offAngle=from.offAngle+rotate(from.offAngle,to.offAngle)*amount
+  const main=handAt(body),off=handAt(body,1)
+  const tip=(a:Point,b:Point,grip:Point,next:Point,oldAngle:number,newAngle:number,output:number)=>{
+    const ax=a[0]-grip[0],ay=a[1]-grip[1],bx=b[0]-next[0],by=b[1]-next[1]
+    const x=mix(ax*Math.cos(oldAngle)+ay*Math.sin(oldAngle),bx*Math.cos(newAngle)+by*Math.sin(newAngle),amount)
+    const y=mix(ay*Math.cos(oldAngle)-ax*Math.sin(oldAngle),by*Math.cos(newAngle)-bx*Math.sin(newAngle),amount)
+    return [x*Math.cos(output)-y*Math.sin(output),x*Math.sin(output)+y*Math.cos(output)] as Point
+  }
+  const mainTip=tip(from.tip,to.tip,from.main,to.main,from.angle,to.angle,angle)
+  const offTip=tip(from.offTip,to.offTip,from.off,to.off,from.offAngle,to.offAngle,offAngle)
+  return { body,main,off,angle,offAngle,draw:mix(from.draw,to.draw,amount),shield:amount<.5?from.shield:to.shield,
+    tip:[main[0]+mainTip[0],main[1]+mainTip[1]],offTip:[off[0]+offTip[0],off[1]+offTip[1]] }
 }

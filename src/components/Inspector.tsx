@@ -6,6 +6,7 @@ import type { LibraryEntry } from '../effects/library.ts'
 import type { Effect } from '../effects/catalog.ts'
 import { FPS } from '../engine/pixels.ts'
 import type { Palette } from '../engine/pixels.ts'
+import type { StagedPose } from '../engine/combat/choreography.ts'
 import { standardCombat } from '../engine/combat/settings.ts'
 import { configureCombatEffect } from '../effects/repertoire/effect.ts'
 import { CombatControls } from './CombatControls.tsx'
@@ -89,6 +90,8 @@ function EffectControls({ effect, reducedMotion, onSelect, expanded, onExpand }:
   const [paletteName, setPaletteName] = useState<keyof typeof palettes | 'original'>('original')
   const [customPalette, setCustomPalette] = useState<Palette>()
   const [combat, setCombat] = useState(standardCombat)
+  const [blendSeconds,setBlendSeconds] = useState(.18)
+  const [blend,setBlend] = useState<{from:StagedPose;duration:number}>()
   const studio = 'program' in effect && !!effect.combat
   const configured = useMemo(() => 'program' in effect && effect.combat ? configureCombatEffect(effect,combat) : undefined, [effect,combat])
   const preview = configured?.effect ?? effect
@@ -155,7 +158,7 @@ function EffectControls({ effect, reducedMotion, onSelect, expanded, onExpand }:
     <div className="inspector-body">
       <div className="preview-panel min-w-0" ref={panel} data-expanded={expanded}>
         <div className="inspector-stage" data-combat={canShowCharacter || undefined} style={combatStageStyle(preview, zoom)} data-ground={!studio || combat.ground} data-glow={glow} data-background={background} role="img" aria-label={effect.description}>
-          <EffectCanvas key={effect.id} effect={preview} characters={studio || showCharacter && canShowCharacter} palette={palette} shake={!reducedMotion} ref={seek} onFrame={onFrame} playing={isPlaying} loop={loop} speed={speed} restart={restart} zoom={zoom} onEnd={onEnd} />
+          <EffectCanvas key={effect.id} effect={preview} blend={blend} characters={studio || showCharacter && canShowCharacter} palette={palette} shake={!reducedMotion} ref={seek} onFrame={onFrame} playing={isPlaying} loop={loop} speed={speed} restart={restart} zoom={zoom} onEnd={onEnd} />
           <span className="inspector-res mono">{effect.size[0]} × {effect.size[1]} PX</span>
         </div>
         <div className="timeline">
@@ -199,9 +202,13 @@ function EffectControls({ effect, reducedMotion, onSelect, expanded, onExpand }:
         {canShowCharacter && !studio && <label className="glow-field"><input type="checkbox" checked={showCharacter} onChange={event => setShowCharacter(event.target.checked)} /> Show character</label>}
         <label className="glow-field"><input type="checkbox" checked={glow} onChange={event => setGlow(event.target.checked)} /> Preview glow</label>
         {studio && <CombatControls value={combat} onChange={next => {
-          if (next.animation !== combat.animation) rewind()
+          if (next.animation !== combat.animation) {
+            const from=configured?.scene?.currentPose()
+            setBlend(from && !reducedMotion && blendSeconds>0 ? { from,duration:blendSeconds } : undefined)
+            rewind()
+          }
           setCombat(next)
-        }} defaultSeed={'program' in effect ? effect.seed : 0} />}
+        }} defaultSeed={'program' in effect ? effect.seed : 0} blendSeconds={blendSeconds} onBlendChange={setBlendSeconds} />}
         <ExportControls effect={effect} presentation={{ characters: studio || showCharacter && canShowCharacter,palette,combat:studio ? combat : undefined }} studio={studio} />
       </div>
     </div>

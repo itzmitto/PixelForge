@@ -5,10 +5,13 @@ import { animateWhileVisible, frameAt } from '../engine/playback.ts'
 import { FPS, renderFrame } from '../engine/pixels.ts'
 import type { Palette } from '../engine/pixels.ts'
 import { createRasterRenderer } from '../engine/program.ts'
+import type { StagedPose } from '../engine/combat/choreography.ts'
+import type { Presentation } from '../engine/program.ts'
 import type { Effect } from '../effects/catalog.ts'
 
 interface Props {
   effect: Effect
+  blend?: { from: StagedPose; duration: number }
   playing: boolean
   loop?: boolean
   speed?: number
@@ -32,10 +35,10 @@ export function combatStageStyle(effect: Effect, zoom = 1): CSSProperties | unde
 }
 
 export function EffectCanvas({ effect, playing, loop = true, speed = 1, restart = 0, zoom = 1,
-  characters = false, palette = effect.palette, shake = false, ref, onFrame, onEnd }: Props) {
+  blend, characters = false, palette = effect.palette, shake = false, ref, onFrame, onEnd }: Props) {
   const fps = 'program' in effect ? effect.fps ?? FPS : FPS
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const playback = useRef({ effect, restart: 0, elapsed: (effect.poster + 0.00001) * 1000 / fps })
+  const playback = useRef({ effect, restart: 0, elapsed: (effect.poster + 0.00001) * 1000 / fps, blend, blendTime:0 })
 
   const seek = useRef<(frame: number) => void>(() => {})
   useImperativeHandle(ref, () => frame => seek.current(frame), [])
@@ -44,6 +47,7 @@ export function EffectCanvas({ effect, playing, loop = true, speed = 1, restart 
     const canvas = canvasRef.current
     if (!canvas) return
     let ctx: CanvasRenderingContext2D | null = null
+    const presentation: Presentation = { characters,palette }
     let renderer: ReturnType<typeof createRasterRenderer> | undefined
     let image: ImageData | undefined
     let visible = false
@@ -51,6 +55,10 @@ export function EffectCanvas({ effect, playing, loop = true, speed = 1, restart 
     if (state.effect.id !== effect.id || state.restart !== restart) {
       state.elapsed = 0
       state.restart = restart
+    }
+    if (state.blend !== blend) {
+      state.blend = blend
+      state.blendTime = 0
     }
     state.effect = effect
     let previous = -1
@@ -64,14 +72,21 @@ export function EffectCanvas({ effect, playing, loop = true, speed = 1, restart 
         if (!ctx) return
         ctx.imageSmoothingEnabled = false
         if ('program' in effect) {
-          renderer = createRasterRenderer(effect,{ characters,palette })
+          renderer = createRasterRenderer(effect,presentation)
           image = ctx.createImageData(...effect.size)
         }
       }
-      state.elapsed = Math.min(loop ? Infinity : total, state.elapsed + delta * speed)
+      const phaseBlend = blend && state.blendTime < blend.duration
+      if (phaseBlend) {
+        state.blendTime = Math.min(blend.duration,state.blendTime + delta/1000)
+        presentation.poseBlend = { from:blend.from,progress:state.blendTime/blend.duration }
+      } else {
+        presentation.poseBlend = undefined
+        state.elapsed = Math.min(loop ? Infinity : total,state.elapsed + (playing ? delta*speed : 0))
+      }
       const frame = frameAt(state.elapsed, effect.frames, loop, fps)
       if (loop) state.elapsed %= total
-      if (frame !== previous) {
+      if (frame !== previous || phaseBlend) {
         previous = frame
         if (renderer) {
           const output = image!
@@ -93,12 +108,17 @@ export function EffectCanvas({ effect, playing, loop = true, speed = 1, restart 
     seek.current = frame => {
       state.elapsed = (Math.max(0, Math.min(effect.frames - 1, frame)) + 0.00001) * 1000 / fps
       previous = -1
+      if (blend) state.blendTime = blend.duration
       if (canvas!.getClientRects().length && (!playing || visible)) draw(0)
     }
 
-    const subscription = playing ? animateWhileVisible(canvas, delta=>{
+    let subscription = playing || blend&&state.blendTime<blend.duration ? animateWhileVisible(canvas,delta=>{
       visible = true
       draw(delta)
+      if (!playing && blend && state.blendTime>=blend.duration) {
+        subscription?.stop()
+        subscription=undefined
+      }
     },{ fps,onVisibility:inView=>{visible=inView} }) : undefined
     const stop = playing ? undefined : watchViewport(canvas,inView=>{
       visible = inView
@@ -113,7 +133,7 @@ export function EffectCanvas({ effect, playing, loop = true, speed = 1, restart 
       seek.current = () => {}
       canvas.style.translate = ''
     }
-  }, [effect, playing, loop, speed, restart, onEnd, characters, palette, onFrame, shake, fps])
+  }, [effect, playing, loop, speed, restart, onEnd, characters, palette, onFrame, shake, fps, blend])
 
   return <canvas aria-hidden="true" ref={canvasRef} width={effect.size[0]} height={effect.size[1]} style={{ scale: zoom }} />
 }

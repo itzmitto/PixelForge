@@ -3,7 +3,7 @@ import { Download, Flame, Grid2X2, Heart, Moon, Pause, Play, Search, SlidersHori
 import { Feature, Gallery } from './components/Gallery.tsx'
 import { PerformanceSettings } from './components/PerformanceSettings.tsx'
 import { configurePreviewBudget } from './engine/playback.ts'
-import { library, featuredPreview as featured, searchLibrary } from './effects/library.ts'
+import { library, featuredPreview as featured, loadEffect, searchLibrary } from './effects/library.ts'
 import type { LibraryEntry } from './effects/library.ts'
 import { categoryIcons } from './components/icons.ts'
 import { elements, matchesCategory, tags } from './effects/taxonomy.ts'
@@ -60,6 +60,7 @@ export function App() {
   }
 
   const openEffect = useCallback((effect: LibraryEntry) => {
+    void loadEffect(effect).catch(()=>{})
     lastEffect.current = effect
     setSelected(effect)
   },[])

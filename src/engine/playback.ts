@@ -6,7 +6,8 @@ export function frameAt(elapsedMs: number, frames: number, loop: boolean, fps = 
   return loop ? index % frames : Math.min(index, frames - 1)
 }
 
-export const enum PlaybackPriority { Editor, Focus, Gallery }
+export const PlaybackPriority = { Editor:0, Focus:1, Gallery:2 } as const
+type PlaybackPriority = typeof PlaybackPriority[keyof typeof PlaybackPriority]
 type Tick = (delta: number) => void
 interface PreviewOptions {
   fps?: number
@@ -19,6 +20,7 @@ interface Playback {
   fps: number
   priority: PlaybackPriority
   time: number
+  due: number
   visible: boolean
 }
 
@@ -40,7 +42,7 @@ function sync() {
     cancelAnimationFrame(request)
     request = 0
   }
-  if (document.hidden) for (const queue of active) for (const job of queue) job.time = 0
+  if (document.hidden) for (const queue of active) for (const job of queue) job.time = job.due = 0
 }
 
 function tick(now: number) {
@@ -52,8 +54,10 @@ function tick(now: number) {
     for (const job of queue) {
       if (priority >= PlaybackPriority.Focus && previews++ >= galleryLimit) break
       const delta = job.time ? now-job.time : 0
-      if (job.time && delta+1 < 1000/job.fps) continue
+      if (job.due && now+1 < job.due) continue
       if (priority === PlaybackPriority.Gallery && performance.now()-started > budget) break
+      const interval = 1000/job.fps
+      job.due = job.due ? job.due + interval * Math.max(1,Math.floor((now-job.due)/interval)+1) : now+interval
       job.time = now
       job.draw(Math.min(delta,Math.max(80,1000/job.fps*1.35)))
     }
@@ -62,10 +66,10 @@ function tick(now: number) {
 }
 
 export function animateWhileVisible(element: HTMLElement, draw: Tick, options: PreviewOptions = {}) {
-  const job: Playback = { draw,time:0,visible:false,fps:options.fps ?? 60,priority:options.priority ?? PlaybackPriority.Editor }
+  const job: Playback = { draw,time:0,due:0,visible:false,fps:options.fps ?? 60,priority:options.priority ?? PlaybackPriority.Editor }
   const stop = watchViewport(element, visible=>{
     job.visible = visible
-    job.time = 0
+    job.time = job.due = 0
     if (visible) {
       active[job.priority].add(job)
 
@@ -81,6 +85,7 @@ export function animateWhileVisible(element: HTMLElement, draw: Tick, options: P
         job.priority = next
         if (job.visible) active[next].add(job)
       }
+      if (job.fps!==fps) job.due=0
       job.fps = fps
     },
     stop() {

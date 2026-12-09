@@ -36,7 +36,7 @@ export interface Spell {
   weapon: WeaponId | 'none'
   particle: ParticleKind
   poster?: number
-  style?: 'onehand' | 'twohand' | 'staff' | 'rush' | 'sweep' | 'ward' | 'blink' | 'revive'
+  style?: 'onehand' | 'twohand' | 'staff' | 'rush' | 'sweep' | 'ward' | 'blink' | 'revive' | 'stomp' | 'pound' | 'recoil'
   cues: readonly Cue[]
   harmless?: boolean
 }

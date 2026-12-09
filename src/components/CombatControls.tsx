@@ -7,9 +7,9 @@ import { poseRates, sceneLayers } from '../engine/combat/timeline.ts'
 import { arsenal } from '../weapons/catalog.ts'
 import { SelectField } from './SelectField.tsx'
 
-interface Props { value: CombatSettings; onChange: (value: CombatSettings) => void; defaultSeed: number }
+interface Props { value: CombatSettings; onChange: (value: CombatSettings) => void; defaultSeed: number; blendSeconds: number; onBlendChange: (seconds:number)=>void }
 
-export function CombatControls({ value, onChange, defaultSeed }: Props) {
+export function CombatControls({ value, onChange, defaultSeed, blendSeconds, onBlendChange }: Props) {
   const change = <K extends keyof CombatSettings>(key: K, next: CombatSettings[K]) => onChange({ ...value, [key]:next })
   return <>
     <details className="inspector-group" open>
@@ -39,6 +39,9 @@ export function CombatControls({ value, onChange, defaultSeed }: Props) {
     </details>
     <details className="inspector-group">
       <summary>Motion and effects</summary>
+      <label>Clip transition <small>{blendSeconds.toFixed(2)} s</small>
+        <input type="range" min={0} max={.8} step={.02} value={blendSeconds} onChange={event=>onBlendChange(event.target.valueAsNumber)} />
+      </label>
       <div className="settings-fields">
         <SelectField name="Element" value={value.element} onChange={next=>change('element',next as CombatSettings['element'])}
           options={[[ 'original','Original' ],...Object.keys(statusPalette).map(id=>[id,id[0].toUpperCase()+id.slice(1)] as const)]} />

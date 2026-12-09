@@ -51,7 +51,7 @@ export const weather = {
   },
   blizzard(a,t){clouds(a,t,true);falling(89,.63,(x,y,u,i,a)=>a.line([x-15-i%5,y-3],[x,y],i%5?2:4,.57,swell(u)*.78))(a,t)},
   'cherry-blossoms':falling(48,.17,(x,y,u,i,a)=>{
-    const xx=x+wave(u*2+i*.08)*10,k=1.5+Math.abs(wave(t*4+i*.23))*2.2
+    const xx=x+wave(u*2+i*.08)*10,k=1.5+Math.abs(wave(u*4+i*.23))*2.2
     a.shape([[xx-k,y],[xx,y-2],[xx+k,y-1],[xx+1,y+2],[xx-k*.5,y+2]],i%2?3:4,swell(u))
     a.pixel(xx,y-1,5,swell(u)*.72)
   }),
@@ -84,7 +84,7 @@ export const weather = {
       a.shine(x,y,2,5,swell(u/.34))
     }
   },
-  snow,
+  snow(a,t){snow(a,t)},
   storm(a,t){
     clouds(a,t)
     rain(a,t)

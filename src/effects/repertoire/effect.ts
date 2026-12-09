@@ -52,7 +52,7 @@ export function configureCombatEffect(effect: AuthoredEffect, settings: import('
   const configured: AuthoredEffect = {
     ...effect, frames, fps, palette:settings.element === 'original' ? effect.palette : statusPalette[scene.status], poster: Math.min(frames-1,Math.round(effect.poster/effect.frames*frames)),loop:scene.loop,
     cameraShake: phase=>scene.shake(phase*frames/fps),
-    program: { draw(p, phase, layer, c, _seed, view) { scene.draw(p,phase*frames/fps,layer,c,view.characters ?? true) } },
+    program: { draw(p, phase, layer, c, _seed, view) { scene.draw(p,phase*frames/fps,layer,c,view.characters ?? true,view.poseBlend) } },
   }
   return { effect:configured, scene }
 }

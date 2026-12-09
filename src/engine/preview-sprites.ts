@@ -43,11 +43,11 @@ function evict() {
 }
 
 async function load(path: string): Promise<Sprite> {
-  const base=import.meta.env.BASE_URL+path
+  const base=new URL(path,document.baseURI).href
   const responses=await Promise.all([fetch(base+'.json'),fetch(base+'.png')])
   if (responses.some(response=>!response.ok)) throw new Error('Preview unavailable')
   const [metadata,png]=await Promise.all([responses[0].json(),responses[1].blob()])
-  if (!Array.isArray(metadata.frames)||!metadata.frames.length||metadata.frames.length>90) throw new Error('Invalid preview frames')
+  if (!Array.isArray(metadata.frames)||!metadata.frames.length||metadata.frames.length>144) throw new Error('Invalid preview frames')
   let end=0
   const frames: SpriteFrame[]=metadata.frames.map((cell: {frame: SpriteFrame; duration: number})=>{
     const {x,y,w,h}=cell.frame

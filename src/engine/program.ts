@@ -1,6 +1,7 @@
 import { FPS } from './pixels.ts'
 import type { Palette, Point, Resolution } from './pixels.ts'
 import { Painter, Raster } from './painter.ts'
+import type { PoseBlend } from './combat/choreography.ts'
 import type { CombatSettings } from './combat/settings.ts'
 import type { Action } from './combat/timeline.ts'
 
@@ -11,6 +12,7 @@ export interface Presentation {
   palette?: Palette
   combat?: CombatSettings
   seed?: number
+  poseBlend?: PoseBlend
 }
 type Draw = (p: Painter, phase: number, layer: Layer, palette: Palette, seed: number, presentation: Presentation) => void
 
