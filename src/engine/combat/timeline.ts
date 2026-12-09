@@ -2,15 +2,15 @@ import { actionTime } from '../combat.ts'
 import type { Hitstop } from '../combat.ts'
 import type { Point } from '../pixels.ts'
 import type { Status } from '../../characters/targets.ts'
-import type { Spell } from '../../effects/repertoire/types.ts'
-import { projectileCues } from '../../effects/repertoire/projectiles.ts'
+import type { Cue, Spell } from '../../effects/repertoire/types.ts'
+import { directProjectiles, projectileCues } from '../../effects/repertoire/projectiles.ts'
 import type { ClipId } from '../../characters/animations/catalog.ts'
 import type { WeaponId } from '../../weapons/catalog.ts'
 import type { Gear } from '../../weapons/geometry.ts'
 
 export const poseRates = [12,15,24,30,60] as const
 export type PoseRate = typeof poseRates[number]
-export const sceneLayers = ['ground','back','character','weapon','target','front','light','trail'] as const
+export const sceneLayers = ['ground','back','character','weapon','target','front','light','trail','spell','projectile','impact'] as const
 export type SceneLayer = typeof sceneLayers[number]
 
 export interface Melee {
@@ -42,6 +42,36 @@ export interface Hit extends Hitstop { power: number; velocity: number; status: 
 
 export function wallTime(time: number, hits: readonly Hitstop[]) {
   return time + hits.filter(hit => hit.time < time - 1e-8).reduce((total,hit) => total + hit.stop,0)
+}
+
+export function hasProjectileSpeed(spell: Spell) {
+  return spell.cues.some(([draw,,,anchor]) => directProjectiles.has(draw) && (anchor==='path' || anchor==='sky'))
+}
+
+export function timeProjectiles(spell: Spell,speed: number) {
+  if (!hasProjectileSpeed(spell) || !spell.hits.length) return spell
+  const remaining = new Set(spell.hits)
+  const timed = new Map<Cue,{ hit:number; end:number }>()
+  for (const cue of spell.cues) {
+    const [draw,start,end,anchor] = cue
+    if (!directProjectiles.has(draw) || (anchor!=='path' && anchor!=='sky')) continue
+    const hit = [...remaining].filter(value => value>start && Math.abs(value-end)<.16).sort((a,b) => Math.abs(a-end)-Math.abs(b-end))[0]
+    if (hit===undefined) continue
+    remaining.delete(hit)
+    timed.set(cue,{hit,end:Math.min(.94,start+(hit-start)/speed)})
+  }
+  if (!timed.size) return spell
+  const changes = [...timed.values()].sort((a,b) => a.hit-b.hit)
+  const follow = (time:number) => changes.find(change => Math.abs(time-change.hit)<.025)
+  const cues = spell.cues.map((cue):Cue => {
+    const direct = timed.get(cue)
+    if (direct) return [cue[0],cue[1],direct.end,cue[3],cue[4],cue[5]]
+    const linked = (cue[3]==='target' || cue[3]==='ground') && follow(cue[1])
+    if (!linked) return cue
+    const start = cue[1]+linked.end-linked.hit
+    return [cue[0],start,Math.min(1,start+cue[2]-cue[1]),cue[3],cue[4],cue[5]]
+  })
+  return { ...spell,cues,hits:spell.hits.map(hit => changes.find(change => change.hit===hit)?.end ?? hit).sort((a,b) => a-b) }
 }
 
 export function timeline(action: Exclude<Action, { clip: ClipId }>, gear: Gear | undefined, at: Point, hitStop: number, rate: number) {

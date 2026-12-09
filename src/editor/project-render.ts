@@ -4,8 +4,10 @@ import { createRasterRenderer } from '../engine/program.ts'
 import type { RasterEffect } from '../engine/program.ts'
 import { ink, Painter, Raster } from '../engine/painter.ts'
 import { applyAppearance, identityAppearance } from '../engine/appearance.ts'
-import { prepareScene, stageGeometry, statusPalette } from '../engine/combat/scene.ts'
-import { sceneLayers } from '../engine/combat/timeline.ts'
+import { describeScene, prepareScene, stageGeometry, statusPalette, targetContacts } from '../engine/combat/scene.ts'
+import type { TargetPlayback } from '../engine/combat/scene.ts'
+import type { TargetHit } from '../characters/targets.ts'
+import { sceneLayers, wallTime } from '../engine/combat/timeline.ts'
 import type { SceneLayer } from '../engine/combat/timeline.ts'
 import { CombatParticles } from '../engine/combat/particles.ts'
 import { customizeGear, drawGear } from '../weapons/geometry.ts'
@@ -32,8 +34,8 @@ export async function projectSources(ids: readonly string[], signal: AbortSignal
 }
 
 const layerSets: Partial<Record<Track, readonly SceneLayer[]>> = {
-  character:['character'],weapon:['weapon','light'],trail:['trail','light'],ground:['ground','back'],target:['target','light'],
-  impact:['back','front','light'],spell:['back','front','light'],projectile:['back','front','light'],
+  character:['character'],weapon:['weapon','light'],trail:['trail','light'],ground:['ground','light'],target:['target','light'],
+  impact:['impact','light'],spell:['back','front','light'],status:['spell','light'],projectile:['projectile','light'],
 }
 const defaultPalette = statusPalette.arcane
 
@@ -65,7 +67,7 @@ export function buildProject(project: Project, sources: ReadonlyMap<string,Effec
       value.scene = sceneFor(clip,source,false)
       if (source && !value.scene) {
         value.raster = new Raster(source.size)
-        if ('program' in source) { value.presentation = { characters:false,seed:settings(clip).seed }; value.renderer = createRasterRenderer(source,value.presentation,() => value.raster!) }
+        if ('program' in source) { value.presentation = { characters:clip.combat.showActor ?? clip.track==='action',seed:settings(clip).seed }; value.renderer = createRasterRenderer(source,value.presentation,() => value.raster!) }
       }
     }
     resident.set(clip.id,value)
@@ -74,10 +76,30 @@ export function buildProject(project: Project, sources: ReadonlyMap<string,Effec
   }
 
   const markers: NonNullable<RasterEffect['markers']>[number][] = []
+  const reactionGroups = new Map<string,{ hits:TargetHit[]; totals:number[] }>()
+  const reactionKey = (clip: Clip) => {
+    const config = settings(clip)
+    return clip.distance || clip.keys.some(key => ['x','y','scaleX','scaleY','rotation'].includes(key.property)) ? clip.id :
+      [config.target,config.facing,config.distance,config.targetY ?? 0].join(':')
+  }
   for (const clip of clips) {
     if (clip.track==='marker') markers.push({ type:'marker',time:startOf(clip)/projectFPS,label:clip.name })
-    if (!['action','target','impact','projectile','spell'].includes(clip.track)) continue
-    const scene = sceneFor(clip,sources.get(clip.effect),false)
+    if (!['action','target','impact','projectile','spell','status'].includes(clip.track)) continue
+    const effect = sources.get(clip.effect)
+    const scene = effect && 'program' in effect && effect.combat ? describeScene(effect.combat,settings(clip)) : undefined
+    if (!selected && scene && (clip.track==='action' || clip.track==='target')) {
+      const key = reactionKey(clip)
+      const group = reactionGroups.get(key) ?? { hits:[],totals:[] }
+      reactionGroups.set(key,group)
+      const contacts = targetContacts(scene,settings(clip))
+      for (const hit of contacts) {
+        const first=wallTime(hit.time,contacts)/clip.speed
+        for (let t=first;t<clip.duration/projectFPS && group.hits.length<10000;t+=scene.duration/clip.speed) {
+          group.hits.push({...hit,time:startOf(clip)/projectFPS+t})
+          if (!clip.repeat) break
+        }
+      }
+    }
     for (const marker of scene?.markers ?? []) {
       const frame = marker.time/clip.speed*projectFPS
       const period = scene!.duration/clip.speed*projectFPS
@@ -89,12 +111,35 @@ export function buildProject(project: Project, sources: ReadonlyMap<string,Effec
     }
     if (markers.length>=10000) break
   }
+  for (const group of reactionGroups.values()) {
+    group.hits.sort((a,b) => a.time-b.time)
+    let total = 0
+    group.totals = group.hits.map(hit => total+=hit.damage)
+  }
+  function reactions(clip: Clip,seconds: number): TargetPlayback | undefined {
+    const group = reactionGroups.get(reactionKey(clip))
+    if (!group) return
+    function before(time: number) {
+      let low=0,high=group!.hits.length
+      while (low<high) {
+        const middle=(low+high)>>>1
+        if (group!.hits[middle].time<=time) low=middle+1
+        else high=middle
+      }
+      return low
+    }
+    const start=before(seconds-5),end=before(seconds+1e-8)
+    return { time:seconds,hits:group.hits.slice(start,end),damageBefore:group.totals[start-1] ?? 0 }
+  }
   markers.sort((a,b) => a.time-b.time)
+  const uniqueMarkers = markers.filter((marker,i) => !i || marker.type==='marker' || marker.time!==markers[i-1].time || marker.type!==markers[i-1].type)
+  const visibleTracks = new Set(project.tracks.filter(track => track.visible && track.enabled).map(track => track.id))
   const palette = project.palette ?? defaultPalette
   let lastFrame = -1
   let active: Clip[] = []
   let looks = new Map<string,ReturnType<typeof sampleKeys>>()
   let primary: Clip | undefined
+  let dedicatedActor = false, dedicatedWeapon = false, dedicatedTarget = false
   const renderTracks = new Set<Track>(['movement','camera','light','shake','marker'])
   const cachedColors = new Map<string,Palette>()
   function colorAt(base: Palette,color: string | undefined) {
@@ -116,7 +161,7 @@ export function buildProject(project: Project, sources: ReadonlyMap<string,Effec
   }
 
   return { ...geometry,origin,id:`project-${project.id}`,name:project.name,description:'Timeline project',category:'Moves',tags:[],span:2,
-    frames,fps:projectFPS,poster:0,loop:project.loop,palette,seed:project.combat.seed ?? 1,markers,
+    frames,fps:projectFPS,poster:0,loop:project.loop,palette,seed:project.combat.seed ?? 1,markers:uniqueMarkers,
     program:{ draw(p,phase,layer,_,seed) {
       const frame = Math.min(frames-1,Math.floor(phase*frames+1e-6))
       if (frame!==lastFrame) {
@@ -124,6 +169,9 @@ export function buildProject(project: Project, sources: ReadonlyMap<string,Effec
         active = clips.filter(clip => startOf(clip)<=frame && frame<endOf(clip))
         looks = new Map(active.map(clip => [clip.id,sampleKeys(clip.keys,frame-startOf(clip))]))
         primary = active.filter(clip => clip.track==='action').sort((a,b) => startOf(b)-startOf(a)).at(0)
+        dedicatedActor = active.some(clip => clip.track==='character')
+        dedicatedWeapon = active.some(clip => clip.track==='weapon')
+        dedicatedTarget = active.some(clip => clip.track==='target')
       }
       let camera = { ...identityAppearance }
       let movement: Point = [0,0]
@@ -174,7 +222,14 @@ export function buildProject(project: Project, sources: ReadonlyMap<string,Effec
           const prev = clip===primary && clip.transition>local ? clips.filter(item => item.track==='action' && startOf(item)<startOf(clip)).sort((a,b) => startOf(b)-startOf(a))[0] : undefined
           const prevScene = prev && resource(prev).scene
           const blend = prev && prevScene ? { from:prevScene.poseAt(timeFor(prev,frame,prevScene.duration,false)),progress:local/clip.transition } : undefined
-          scene.draw(draw,t,layer,c,!solo && ['action','character','weapon','target','ground'].includes(clip.track),blend,only || clip===primary ? overlays : undefined)
+          let mask: ReadonlySet<SceneLayer> | undefined
+          if (clip.track==='action') {
+            mask = new Set(settings(clip).layers.filter(part => (part!=='character' || visibleTracks.has('character') && !dedicatedActor) &&
+              (part!=='weapon' || visibleTracks.has('weapon') && !dedicatedWeapon) && (part!=='target' || visibleTracks.has('target') && !dedicatedTarget) &&
+              (part!=='trail' || visibleTracks.has('trail')) && (part!=='ground' || visibleTracks.has('ground')) && (part!=='light' || visibleTracks.has('light'))))
+          }
+          scene.draw(draw,t,layer,c,!solo && ['action','character','weapon','target','ground'].includes(clip.track),{ blend,debug:only || clip===primary ? overlays : undefined,mask,
+            targetPlayback:layer==='front' && (clip.track==='target' || clip===primary) ? reactions(clip,frame/projectFPS) : undefined })
         } else if (source && data.raster && layer==='front') {
           const fps = 'program' in source ? source.fps ?? FPS : FPS
           const t = timeFor(clip,frame,source.frames/fps,false)

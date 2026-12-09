@@ -16,6 +16,8 @@ import { selectionMilestone, startSelection } from './engine/diagnostics.ts'
 import type { Effect } from './effects/catalog.ts'
 import type { configureCombatEffect } from './effects/repertoire/effect.ts'
 
+import type { StudioDraft } from './editor/project-model.ts'
+
 const ProjectStudio = lazy(() => import('./editor/ProjectStudio.tsx'))
 
 const filters = ['All Effects', ...elements, ...tags] as const
@@ -33,7 +35,7 @@ export function App() {
   const generation = useRef(0)
   const selection = useRef<AbortController>(undefined)
   const selectedRef = useRef<LibraryEntry | null>(null)
-  const [studio, setStudio] = useState(false)
+  const [studio, setStudio] = useState<StudioDraft>()
   const [loaded, setLoaded] = useState<{ id: string; effect?: Effect; configure?: typeof configureCombatEffect; error?: string }>()
   const search = useRef<HTMLInputElement>(null)
   const [motionOverride,setMotionOverride] = useState(false)
@@ -129,7 +131,7 @@ export function App() {
             <button aria-current={!onlyFavorites && !selected ? 'page' : undefined} onClick={() => browse()}><Grid2X2 size={15} /><span>Effects Library</span></button>
             <button aria-haspopup="dialog" aria-current={selected ? 'page' : undefined} onClick={() => openEffect(lastEffect.current)}><SlidersHorizontal size={15} /><span>Editor</span></button>
             <button aria-haspopup="dialog" onClick={() => openEffect(lastEffect.current)}><Download size={15} /><span>Sprite Export</span></button>
-            <button aria-haspopup="dialog" onClick={() => setStudio(true)}><SlidersHorizontal size={15} /><span>Combat Studio</span></button>
+            <button aria-haspopup="dialog" onClick={() => setStudio({ effect:lastEffect.current.id })}><SlidersHorizontal size={15} /><span>Combat Studio</span></button>
             <button aria-current={onlyFavorites && !selected ? 'page' : undefined} onClick={() => browse(true)}><Heart size={15} /><span>Favorites</span>{favorites.size > 0 && <small className="favorite-count mono">{favorites.size}</small>}</button>
           </nav>
           <div className="top-tools flex items-center">
@@ -160,8 +162,8 @@ export function App() {
         <footer className="main-footer mono">PixelForge <span aria-hidden="true">/</span> {library.length} procedural effects</footer>
       </main>
       {selected && <Inspector entry={selected} effect={loaded?.id===selected.id ? loaded.effect : undefined} configure={loaded?.configure} error={loaded?.error}
-        favorite={favorites.has(selected.id)} reducedMotion={reducedMotion} onSelect={openEffect} onClose={closeEffect} onAdjacent={selectAdjacent} onFavorite={() => toggleSaved(selected.id)} />}
-      {studio && <Suspense fallback={<div className="editor-loading" role="status">Opening Combat Studio…</div>}><ProjectStudio initial={lastEffect.current.id} reducedMotion={reducedMotion} onClose={() => setStudio(false)} /></Suspense>}
+        favorite={favorites.has(selected.id)} reducedMotion={reducedMotion} onSelect={openEffect} onClose={closeEffect} onAdjacent={selectAdjacent} onFavorite={() => toggleSaved(selected.id)} onStudio={draft => {closeEffect();setStudio(draft)}} />}
+      {studio && <Suspense fallback={<div className="editor-loading" role="status">Opening Combat Studio…</div>}><ProjectStudio draft={studio} reducedMotion={reducedMotion} onClose={() => setStudio(undefined)} /></Suspense>}
     </>
   )
 }

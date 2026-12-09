@@ -1,5 +1,6 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
+import { animations } from '../characters/animations/catalog.ts'
 import { EffectCanvas, combatStageStyle } from '../components/EffectCanvas.tsx'
 import { CombatControls } from '../components/CombatControls.tsx'
 import { ExportControls } from '../components/ExportControls.tsx'
@@ -15,23 +16,25 @@ import { deleteProject,downloadProject,importProject,listProjects,saveProject } 
 import { buildProject, projectSources } from './project-render.ts'
 import { ClipEditor } from './ClipEditor.tsx'
 import { TimelineEditor } from './TimelineEditor.tsx'
-import { endOf,lengthOf,maxClips,maxProjectFrames,newClip,newProject,projectFPS,projectKinds,startOf,tracks,usesSource } from './project-model.ts'
-import type { Clip,Project,ProjectKind,Track } from './project-model.ts'
+import { endOf,lengthOf,maxClips,maxProjectFrames,newClip,newProject,projectFromDraft,projectFPS,projectKinds,startOf,tracks,usesSource } from './project-model.ts'
+import type { Clip,Project,ProjectKind,StudioDraft,Track } from './project-model.ts'
 
 const panels = { scene:'Combat Studio',spell:'Spell Builder',combo:'Combo Builder',timeline:'Timeline',knight:'Knight Studio',weapon:'Weapon Studio',target:'Targets',saved:'Saved Projects' } as const
 type Panel = keyof typeof panels
 const emptySources = new Map<string,Effect>()
-const spellTracks = ['spell','projectile','particle','ground','impact','trail','light','character','target','marker'] as const
+const spellTracks = ['spell','projectile','particle','status','ground','impact','trail','light','character','target','marker'] as const
 const comboTracks = ['action','character','movement','weapon','projectile','impact','target','camera','shake','marker'] as const
 
-export default function ProjectStudio({initial,reducedMotion,onClose}: { initial:string; reducedMotion:boolean; onClose:()=>void }) {
-  const [first] = useState(() => newProject(initial))
+export default function ProjectStudio({draft,reducedMotion,onClose}: { draft:StudioDraft; reducedMotion:boolean; onClose:()=>void }) {
+  const initial = draft.effect
+  const [first] = useState(() => projectFromDraft(draft))
   const history = useHistory(first)
   const project = history.value
   const renderProject = useDeferredValue(project)
-  const [panel,setPanel] = useState<Panel>('scene')
+  const [panel,setPanel] = useState<Panel>(first.kind==='spell' && draft.appearance ? 'spell' : 'scene')
   const [selectedId,setSelected] = useState(first.clips[0].id)
   const [track,setTrack] = useState<Track>(first.clips[0].track)
+  const [weaponSwing,setWeaponSwing] = useState(false)
   const [placement,setPlacement] = useState('after')
   const [playing,setPlaying] = useState(!reducedMotion)
   const [restart,setRestart] = useState(0)
@@ -50,25 +53,28 @@ export default function ProjectStudio({initial,reducedMotion,onClose}: { initial
   const playhead = useRef<HTMLDivElement>(null)
   const seek = useRef<((frame:number)=>void) | null>(null)
   const position = useRef(0)
+  const removed = useRef(new Set<string>())
   const selected = project.clips.find(clip => clip.id===selectedId)
   const design = panel==='weapon' || panel==='knight' || panel==='target' ? panel : undefined
   const renderModel = useMemo(() => {
-    if (!design || renderProject.kind===design) return renderProject
-    const preview = newProject('horizontal-slash',design)
-    return { ...renderProject,id:renderProject.id+'-'+design,kind:design,clips:preview.clips,
-      combat:{ ...renderProject.combat,animation:design==='knight' ? 'idle' : 'action',showActor:true,showTarget:design==='target',health:design==='target' } } satisfies Project
-  },[renderProject,design])
+    if (!design || renderProject.kind===design && !(design==='weapon' && weaponSwing)) return renderProject
+    const swing = design==='weapon' && weaponSwing
+    const preview = newProject('horizontal-slash',swing ? 'combo' : design)
+    return { ...renderProject,id:renderProject.id+'-'+design+(swing ? '-swing' : ''),kind:swing ? 'scene' : design,clips:preview.clips,
+      combat:{ ...renderProject.combat,animation:design==='knight' ? renderProject.combat.animation==='action' ? 'idle' : renderProject.combat.animation : 'action',
+        showActor:true,showTarget:design==='target' || swing,health:design==='target' } } satisfies Project
+  },[renderProject,design,weaponSwing])
   const sourceKey = useMemo(() => renderModel.clips.filter(clip => usesSource(clip.track)).map(clip => clip.effect).sort().filter((id,i,all) => i===0 || id!==all[i-1]).join(','),[renderModel.clips])
   const [sources,setSources] = useState<{ key:string; effects:ReadonlyMap<string,Effect> }>()
-  const ready = sourceKey ? sources?.key===sourceKey ? sources.effects : undefined : emptySources
+  const ready = panel==='saved' ? undefined : sourceKey ? (sources?.key===sourceKey ? sources.effects : undefined) : emptySources
   const liveModel = useMemo(() => ready ? buildProject(renderModel,ready,solo,debug) : undefined,[renderModel,ready,solo,debug])
   const exportModel = useMemo(() => ready && renderProject===project ? buildProject(renderModel,ready) : undefined,[project,ready,renderProject,renderModel])
   const timeline = panel==='scene' || panel==='spell' || panel==='combo' || panel==='timeline'
   const playlist = panel==='spell' ? spellTracks : panel==='combo' ? comboTracks : Object.keys(tracks) as Track[]
   const frames = liveModel?.frames ?? (solo ? selected?.duration ?? 1 : lengthOf(project))
-  const range = useMemo(() => !project.range || solo ? undefined : [Math.min(frames-1,project.range[0]),Math.min(frames-1,project.range[1])] as const,[frames,project.range,solo])
+  const range = project.range && !solo ? [Math.min(frames-1,project.range[0]),Math.min(frames-1,project.range[1])] as const : undefined
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = dialog.current
     const opener = document.activeElement
     node?.showModal()
@@ -90,9 +96,11 @@ export default function ProjectStudio({initial,reducedMotion,onClose}: { initial
   },[sourceKey,retry,panel])
 
   const persist = useCallback(async (value: Project,notice = false) => {
+    if (removed.current.has(value.id)) return
     const snapshot = { ...value,name:value.name.trim() || 'Untitled '+value.kind,updated:Date.now(),clips:value.clips.map(clip => ({ ...clip,name:clip.name.trim() || tracks[clip.track] })) }
     try {
       await saveProject(snapshot)
+      if (removed.current.has(snapshot.id)) return
       setSaved(records => [...records.filter(record => record.id!==snapshot.id),snapshot])
       if (notice) setMessage('Saved locally')
     } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)) }
@@ -102,13 +110,13 @@ export default function ProjectStudio({initial,reducedMotion,onClose}: { initial
     const timer = setTimeout(() => { void persist(project) },650)
     return () => clearTimeout(timer)
   },[project,first,persist])
-  const onFrame = useCallback((frame:number) => {
+  function onFrame(frame:number) {
     position.current = frame
     const label = `${frame+1} / ${frames} frames · ${(frame/projectFPS).toFixed(2)} s`
     if (scrubber.current) { scrubber.current.value = String(frame);scrubber.current.setAttribute('aria-valuetext',label) }
     if (readout.current) readout.current.value = label
     if (playhead.current) playhead.current.style.left = `${100*frame/frames}%`
-  },[frames])
+  }
   const onEnd = useCallback(() => setPlaying(false),[])
   const jump = (frame:number) => { seek.current?.(frame);setPlaying(false) }
   function updateClip(value: Clip,group?: string) {
@@ -163,23 +171,21 @@ export default function ProjectStudio({initial,reducedMotion,onClose}: { initial
     if (next==='combo') setTrack('action')
   }
   function saveAs(kind: ProjectKind) {
-    const next = { ...structuredClone(project),kind,id:crypto.randomUUID(),favorite:false,name:(project.name+' '+kind).slice(0,120) }
+    const next = { ...project,kind,id:crypto.randomUUID(),favorite:false,name:(project.name+' '+kind).slice(0,120) }
     if (kind==='weapon' || kind==='knight' || kind==='target') {
       const template = newProject(initial,kind)
-      next.clips = template.clips
-      if (kind==='knight') next.combat.animation = 'idle'
-      if (kind==='target') { next.combat.animation = 'action';next.combat.health = true }
-      next.export = {...next.export,timing:'native'}
-    }
-    void persist(next,true)
+      const combat = kind==='knight' ? {...next.combat,animation:'idle' as const} : kind==='target' ? {...next.combat,animation:'action' as const,health:true} : next.combat
+      void persist({...next,clips:template.clips,combat,export:{...next.export,timing:'native'}},true)
+    } else void persist(next,true)
   }
   async function removeProject(id:string) {
     if (!window.confirm('Delete this saved project?')) return
+    removed.current.add(id)
     try {
       await deleteProject(id)
       setSaved(records => records.filter(record => record.id!==id))
       if (id===project.id) history.reset({ ...project,id:crypto.randomUUID(),favorite:false })
-    } catch (reason) { setError(String(reason)) }
+    } catch (reason) { removed.current.delete(id);setError(String(reason)) }
   }
   function closeStudio() { if (project!==first) void persist(project);onClose() }
 
@@ -261,13 +267,14 @@ export default function ProjectStudio({initial,reducedMotion,onClose}: { initial
                 <button className="secondary-button" disabled={!selected} onClick={duplicateClip}>Duplicate</button><button className="secondary-button" disabled={!selected} onClick={removeClip}>Remove</button>
                 <button className="secondary-button" disabled={!selected} onClick={() => moveClip(-1)}>Move up</button><button className="secondary-button" disabled={!selected} onClick={() => moveClip(1)}>Move down</button>
                 <button className="secondary-button" disabled={!selected} onClick={() => { setSolo(selectedId);setRestart(value => value+1);setPlaying(true) }}>Play clip</button></div>
-              {selected && <ClipEditor key={selected.id} clip={selected} position={() => position.current+(solo ? startOf(selected) : 0)} seek={frame => jump(frame-(solo ? startOf(selected) : 0))} change={updateClip} />}
+              {selected && <ClipEditor key={selected.id} clip={selected} effect={ready?.get(selected.effect)} position={() => position.current+(solo ? startOf(selected) : 0)} seek={frame => jump(frame-(solo ? startOf(selected) : 0))} change={updateClip} />}
               {panel!=='timeline' && <button className="secondary-button" onClick={() => saveAs(panel)}>Save {panel}</button>}
             </details>}
             {panel==='scene' && <CombatControls value={project.combat} action={selected && ready?.get(selected.effect) && 'program' in ready.get(selected.effect)! ? (ready.get(selected.effect) as import('../effects/catalog.ts').AuthoredEffect).combat : undefined}
               onChange={(combat,group) => history.change({...project,combat},group)} defaultSeed={1} blendSeconds={(selected?.transition ?? 0)/projectFPS} onBlendChange={value => { if (selected) updateClip({...selected,transition:Math.round(value*projectFPS)},'transition') }} />}
-            {panel==='knight' && <details className="inspector-group" open><summary>Knight design</summary><KnightTuningControls value={project.combat} onChange={(combat,group) => history.change({...project,combat},group)} /><button className="secondary-button" onClick={() => saveAs('knight')}>Save knight preset</button></details>}
-            {panel==='weapon' && <details className="inspector-group" open><summary>Weapon design</summary><WeaponTuningControls value={project.combat} onChange={(combat,group) => history.change({...project,combat},group)} /><button className="secondary-button" onClick={() => saveAs('weapon')}>Save weapon preset</button></details>}
+            {panel==='knight' && <details className="inspector-group" open><summary>Knight design</summary><SelectField name="Preview animation" value={project.combat.animation==='action' ? 'idle' : project.combat.animation}
+                options={Object.entries(animations).map(([id,item]) => [id,item.name])} onChange={animation => history.change({...project,combat:{...project.combat,animation:animation as Project['combat']['animation']}})} /><KnightTuningControls value={project.combat} onChange={(combat,group) => history.change({...project,combat},group)} /><button className="secondary-button" onClick={() => saveAs('knight')}>Save knight preset</button></details>}
+            {panel==='weapon' && <details className="inspector-group" open><summary>Weapon design</summary><button className="secondary-button" aria-pressed={weaponSwing} onClick={() => setWeaponSwing(!weaponSwing)}>Preview swing</button><WeaponTuningControls value={project.combat} onChange={(combat,group) => history.change({...project,combat},group)} /><button className="secondary-button" onClick={() => saveAs('weapon')}>Save weapon preset</button></details>}
             {panel==='target' && <details className="inspector-group" open><summary>Target design</summary><TargetTuningControls value={project.combat} onChange={(combat,group) => history.change({...project,combat},group)} /><button className="secondary-button" onClick={() => saveAs('target')}>Save target preset</button></details>}
             <details className="inspector-group"><summary>Apply a preset</summary>
               <SelectField name="Local preset" value="" options={[[ '','Choose preset' ],...saved.filter(item => ['weapon','knight','target','palette','timeline','export'].includes(item.kind)).map(item => [item.id,item.name] as const)]} onChange={id => {
@@ -287,7 +294,7 @@ export default function ProjectStudio({initial,reducedMotion,onClose}: { initial
               }} />)}</div>
               <div className="studio-actions"><button className="secondary-button" onClick={() => saveAs('palette')}>Save palette</button><button className="secondary-button" onClick={() => saveAs('timeline')}>Save timeline setup</button><button className="secondary-button" onClick={() => saveAs('export')}>Save export settings</button></div>
             </details>
-            {exportModel && <ExportControls effect={exportModel} presentation={{}} studio={false} options={project.export} onOptionsChange={value => history.change({...project,export:value},'export')} fullSequence staticSprite={design==='weapon' || project.kind==='weapon'} />}
+            {exportModel && <ExportControls effect={exportModel} presentation={{}} studio={false} options={project.export} onOptionsChange={value => history.change({...project,export:value},'export')} fullSequence staticSprite={renderModel.kind==='weapon'} />}
             <details className="inspector-group"><summary>Overlays and shortcuts</summary>
               <div className="settings-fields">{overlays.map(item => <label className="glow-field" key={item}><input type="checkbox" checked={debug.includes(item)} onChange={event => setDebug(event.currentTarget.checked ? [...debug,item] : debug.filter(value => item!==value))} /> {item}</label>)}</div>
               <p className="inspector-description">Space plays, R restarts, arrows step, Shift + arrows skip, Home and End seek, F focuses the playhead, Delete removes a clip, Ctrl or Cmd + S saves, and Ctrl or Cmd + Z undoes. Add Shift to redo.</p>

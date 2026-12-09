@@ -1,6 +1,6 @@
-import { findEntry } from '../effects/library.ts'
+import { findEntry,library } from '../effects/library.ts'
 import { appearanceParameters, identityAppearance } from '../engine/appearance.ts'
-import type { AppearanceKey } from '../engine/appearance.ts'
+import type { Appearance, AppearanceKey } from '../engine/appearance.ts'
 import { standardCombat } from '../engine/combat/settings.ts'
 import type { CombatSettings } from '../engine/combat/settings.ts'
 import { standardExport } from '../engine/export/options.ts'
@@ -12,11 +12,11 @@ export const projectKinds = ['scene','spell','combo','weapon','knight','target',
 export type ProjectKind = typeof projectKinds[number]
 export const tracks = {
   action:'Combat actions', character:'Character', movement:'Character movement', weapon:'Weapon', trail:'Weapon trail',
-  spell:'Spells', projectile:'Projectiles', particle:'Particles', impact:'Impact events', target:'Target reactions',
+  spell:'Spells', status:'Status effects', projectile:'Projectiles', particle:'Particles', impact:'Impact events', target:'Target reactions',
   ground:'Ground effects', light:'Lighting', camera:'Camera', shake:'Screen shake', marker:'Event markers',
 } as const
 export type Track = keyof typeof tracks
-export const sourceTracks = ['action','character','weapon','trail','spell','projectile','impact','target','ground'] as const satisfies readonly Track[]
+export const sourceTracks = ['action','character','weapon','trail','spell','status','projectile','impact','target','ground'] as const satisfies readonly Track[]
 export const particleKinds = ['magic','ember','smoke','ice','arc','rune','debris','spark','flame','dust','cloud','leaf'] as const
 export const curves = ['constant','linear','ease in','ease out','ease in-out','stepped'] as const
 type Curve = typeof curves[number]
@@ -40,6 +40,17 @@ export interface Clip {
   keys: Keyframe[]
 }
 export interface TrackSettings { id:Track; visible:boolean; enabled:boolean; collapsed:boolean }
+export interface StudioDraft {
+  effect: string
+  combat?: CombatSettings
+  palette?: Palette
+  appearance?: Appearance
+  characters?: boolean
+  seed?: number
+  speed?: number
+  loop?: boolean
+}
+
 export interface Project {
   version: 1
   id: string
@@ -64,10 +75,22 @@ export const endOf = (clip: Clip) => startOf(clip)+clip.duration
 export const lengthOf = (project: Project) => project.clips.reduce((end,clip) => Math.max(end,endOf(clip)),1)
 export const usesSource = (track: Track) => sourceTracks.some(id => id===track)
 
+const combatTracks = new Set<Track>(['action','character','weapon','trail','target'])
+export function matchesSource(track: Track,entry: NonNullable<ReturnType<typeof findEntry>>) {
+  if (combatTracks.has(track)) return entry.target
+  if (track==='projectile') return entry.category==='Projectiles' || entry.tags.includes('Projectiles')
+  if (track==='impact') return entry.category==='Impacts' || entry.tags.includes('Impacts')
+  if (track==='status') return entry.category==='Status' || entry.tags.includes('Status')
+  if (track==='ground') return ['Earth','Nature','Water','Fire'].includes(entry.category)
+  return true
+}
+
 export function newClip(track: Track,effect: string,start: number): Clip {
-  const entry = findEntry(effect) ?? findEntry('horizontal-slash')!
+  const requested = findEntry(effect)
+  const entry = requested && matchesSource(track,requested) ? requested : library.find(item => matchesSource(track,item)) ?? library[0]
   return { id:crypto.randomUUID(),name:usesSource(track) ? entry.name : tracks[track],track,effect:entry.id,start,delay:0,
-    duration:usesSource(track) ? Math.ceil(entry.seconds*projectFPS) : 30,speed:1,transition:0,distance:0,enabled:true,repeat:false,combat:{},particle:'magic',keys:[] }
+    duration:usesSource(track) ? Math.ceil(entry.seconds*projectFPS) : 30,speed:1,transition:0,distance:0,enabled:true,repeat:false,
+    combat:{},particle:'magic',keys:[] }
 }
 export function newProject(initial: string,kind: ProjectKind = 'scene'): Project {
   const entry = findEntry(initial)
@@ -76,6 +99,19 @@ export function newProject(initial: string,kind: ProjectKind = 'scene'): Project
   return { version:1,id:crypto.randomUUID(),name:'Untitled '+kind,kind,updated:Date.now(),favorite:false,
     clips:[newClip(kind==='scene' && entry?.target ? 'action' : track,effect,0)],tracks:(Object.keys(tracks) as Track[]).map(id => ({ id,visible:true,enabled:true,collapsed:false })),
     combat:kind==='knight' ? {...standardCombat,animation:'idle'} : kind==='target' ? {...standardCombat,health:true} : standardCombat,export:kind==='weapon' ? {...standardExport,timing:'native'} : standardExport,background:null,loop:true,range:null }
+}
+
+export function projectFromDraft(draft: StudioDraft): Project {
+  const entry = findEntry(draft.effect)
+  const project = newProject(draft.effect,entry?.target ? 'scene' : 'spell')
+  const [clip] = project.clips
+  const speed = draft.speed ?? 1
+  return { ...project,name:entry?.name ?? project.name,loop:draft.loop ?? project.loop,palette:draft.palette,
+    combat:{...project.combat,...draft.combat,seed:draft.combat?.seed ?? draft.seed},
+    clips:[{ ...clip,speed,duration:Math.ceil(clip.duration/speed),combat:{showActor:draft.characters},
+      keys:(draft.appearance ? (Object.keys(identityAppearance) as AppearanceKey[]).filter(key => draft.appearance![key]!==identityAppearance[key]).map(property => ({
+        id:crypto.randomUUID(),frame:0,property,value:draft.appearance![property],curve:'linear' as const,
+      })) : []) }] } satisfies Project
 }
 
 export function propertiesFor(track: Track): Property[] {

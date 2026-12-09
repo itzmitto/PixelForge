@@ -54,7 +54,7 @@ function mount(canvas: HTMLCanvasElement) {
   let ended = false
 
   function draw(delta: number) {
-    if (!ctx || !visible || document.hidden) return
+    if (!ctx || document.hidden) return
     const { effect, fallback, blend, playing, loop = true, speed = 1, shake, onFrame, onEnd, range, characters } = view
     if (!effect) {
       const poster = fallback && getPreview(fallback.preview)
@@ -64,6 +64,7 @@ function mount(canvas: HTMLCanvasElement) {
       posterDrawn = true
       return
     }
+    if (!visible) return
     const palette = view.palette ?? effect.palette
     const fps = 'program' in effect ? effect.fps ?? FPS : FPS
     const total = effect.frames * 1000 / fps

@@ -148,3 +148,5 @@ export function stoneShot(art: Art) {
 }
 
 export const projectileCues = new Set<Motif>([arrow,comet,lance,volley,meteor,beam,sphere,drain,stoneShot])
+
+export const directProjectiles = new Set<Motif>([arrow,comet,lance,meteor,sphere,stoneShot])

@@ -5,7 +5,7 @@ import type { TargetHit, Status } from '../../characters/targets.ts'
 import { poly, stroke } from '../../effects/combat-actor.ts'
 import { renderKnight, solveKnight } from '../../effects/combat-knight-rig.ts'
 import { drawTargetShadow } from '../../effects/training-dummy.ts'
-import { arrow } from '../../effects/repertoire/projectiles.ts'
+import { arrow, projectileCues } from '../../effects/repertoire/projectiles.ts'
 import { corona, shockwave, sigil } from '../../effects/repertoire/fields.ts'
 import type { Anchor, Spell } from '../../effects/repertoire/types.ts'
 import { arsenal, shield } from '../../weapons/catalog.ts'
@@ -26,8 +26,8 @@ import { CombatParticles } from './particles.ts'
 import type { ParticleKind } from './particles.ts'
 import { standardCombat, targetTuning } from './settings.ts'
 import type { CombatSettings, Overlay } from './settings.ts'
-import { timeline, wallTime } from './timeline.ts'
-import type { Action, Marker } from './timeline.ts'
+import { timeline, timeProjectiles, wallTime } from './timeline.ts'
+import type { Action, Marker, SceneLayer } from './timeline.ts'
 import { transformPainter } from './transform.ts'
 
 import { statusPalette } from './palettes.ts'
@@ -94,9 +94,12 @@ function paintTrail(p: Painter, palette: Palette, sample: (u: number) => StagedP
 }
 
 function spellCues(p: Painter, spell: Spell, source: Point, caster: Point, destination: Point, u: number, layer: Layer,
-  palette: Palette, seed: number, settings: CombatSettings, opacity: number) {
+  palette: Palette, seed: number, settings: CombatSettings, opacity: number, enabled: ReadonlySet<SceneLayer>) {
   for (const [i,[render,begin,end,anchor,size,count]] of spell.cues.entries()) {
     if (u <= begin || u >= end) continue
+    const projectile = projectileCues.has(render) && (anchor==='path' || anchor==='sky')
+    const purpose = projectile ? 'projectile' : anchor==='ground' ? 'ground' : anchor==='target' && spell.hits.some(hit => Math.abs(hit-begin)<.075) ? 'impact' : 'spell'
+    if (!enabled.has(layer) && !enabled.has(purpose)) continue
     const t=(u-begin)/(end-begin)
     const points: Record<Anchor,Point> = { caster, target: destination, source, self: [caster[0],0],
       ground: [destination[0],0], sky: [destination[0],-78], path: pointMix(source,destination,t) }
@@ -115,7 +118,7 @@ export function stageGeometry(settings: CombatSettings) {
 }
 
 export function describeScene(input: Action, settings: CombatSettings = standardCombat) {
-  const action: Action = settings.animation === 'action' ? input : { clip: settings.animation }
+  const action: Action = settings.animation!=='action' ? {clip:settings.animation} : 'spell' in input ? {spell:timeProjectiles(input.spell,settings.projectileSpeed ?? 1)} : input
   const spell = 'spell' in action ? action.spell : undefined
   const melee = 'melee' in action ? action.melee : undefined
   const clip = 'clip' in action ? animations[action.clip] : undefined
@@ -134,11 +137,11 @@ export function describeScene(input: Action, settings: CombatSettings = standard
   return { action,spell,melee,clip,gear,motionGear,target,at,history,duration,span,markers,progress,status,loop:clip?.loop ?? false }
 }
 
-export function prepareScene(input: Action, settings: CombatSettings = standardCombat, seed = 1) {
-  const { action,spell,melee,clip,gear,motionGear,target,at,history,duration,span,markers,progress,status,loop } = describeScene(input,settings)
-  const { origin,size } = stageGeometry(settings)
+export function targetContacts(description: ReturnType<typeof describeScene>,settings: CombatSettings): TargetHit[] {
+  const { history,status,gear,target,spell } = description
   const tuning = { ...targetTuning,...settings.targetTuning }
-  const hits: TargetHit[] = (history?.hits ?? []).map(hit => {
+  if (spell?.harmless) return []
+  return (history?.hits ?? []).map(hit => {
     const momentum=hit.power*(settings.power ?? 1)*(hit.velocity ? .78+Math.min(.64,hit.velocity/540) : 1)
     const guard = Math.min(.95,target.guard*tuning.armor+(tuning.stance==='blocking' ? .36 : 0))
     const block=guard>0 && momentum<1.24+guard
@@ -149,12 +152,32 @@ export function prepareScene(input: Action, settings: CombatSettings = standardC
       kind: status === 'physical' && gear?.grip === 'heavy' ? 'blunt' : status === 'physical' && gear?.grip === 'bow' ? 'arrow' : impactKind[status],
     }
   })
+}
+
+export interface TargetPlayback { time:number; hits:readonly TargetHit[]; damageBefore:number }
+interface SceneDraw {
+  blend?: PoseBlend
+  debug?: readonly Overlay[]
+  mask?: ReadonlySet<SceneLayer>
+  targetPlayback?: TargetPlayback
+}
+
+type ParticleBuffers = [CombatParticles,CombatParticles,CombatParticles]
+export interface SceneWorkspace { owner?: object; fields?: ParticleBuffers }
+
+export function prepareScene(input: Action, settings: CombatSettings = standardCombat, seed = 1, workspace?: SceneWorkspace) {
+  const description = describeScene(input,settings)
+  const { action,spell,melee,clip,gear,motionGear,target,at,history,duration,span,markers,progress,status,loop } = description
+  const { origin,size } = stageGeometry(settings)
+  const tuning = { ...targetTuning,...settings.targetTuning }
+  const hits = targetContacts(description,settings)
   const pose = preparePose(action, motionGear,at,settings.actorX ?? 0,settings.actorY ?? 0)
   const trail = gear && gear.grip!=='bow' && gear.grip!=='cast' && gear.grip!=='shield' ? weaponMotion(gear,action,at) : []
   const sampled = (u: number) => pose(u,span,settings.poseRate,true)
   const sampleCue = spell ? sampled(spell.release) : undefined
   const source = sampleCue ? (gear?.grip === 'cast' || gear?.grip === 'bow' ? sampleCue.tip : sampleCue.main) : undefined
-  let fields: [CombatParticles, CombatParticles, CombatParticles] | undefined
+  let fields: ParticleBuffers | undefined
+  const owner = {}
   const impactTimes = hits.map(hit=>wallTime(hit.time,hits))
   const poseNow = (t: number) => {
     const u = progress(t)
@@ -166,7 +189,7 @@ export function prepareScene(input: Action, settings: CombatSettings = standardC
   let cachedTime = -1
   let current: StagedPose | undefined
   let shown: StagedPose | undefined
-  const enabled = new Set(settings.layers)
+  const configuredLayers = new Set(settings.layers)
   const burstKind = settings.element === 'original' ? spell?.particle ?? statusParticles[status] : statusParticles[status]
 
   function advance(t: number, [particles,material,dust]: NonNullable<typeof fields>) {
@@ -181,7 +204,7 @@ export function prepareScene(input: Action, settings: CombatSettings = standardC
       while(nextHit<hits.length && impactTimes[nextHit]<=time+1e-8) {
         const hit=hits[nextHit]
         if (!spell?.harmless) {
-          const value=history!.hits[nextHit].power
+          const value=history!.hits[nextHit].power*(settings.power ?? 1)
           particles.burst(burstKind,hit.at,Math.round((8+value*10)*settings.intensity),value,settings.lifetime,seed+nextHit*563,0.82,settings)
           if (spell && status==='fire') particles.burst('smoke',hit.at,Math.round(5*settings.intensity),value,settings.lifetime,seed+nextHit*91+48,0,settings)
           if (!spell) particles.burst('spark',hit.at,Math.round(12*settings.intensity),value,settings.lifetime,seed+7103+nextHit,0,settings)
@@ -214,7 +237,9 @@ export function prepareScene(input: Action, settings: CombatSettings = standardC
     },
     currentPose: () => shown,
     shake: (time: number): Point => impactShake(time,history?.hits ?? []).map(value => value*(settings.shake ?? 1)) as unknown as Point,
-    draw(painter: Painter, time: number, layer: Layer, palette: Palette, actors: boolean, blend?: PoseBlend, debug?: readonly Overlay[]) {
+    draw(painter: Painter, time: number, layer: Layer, palette: Palette, actors: boolean, options: SceneDraw = {}) {
+      const { blend,debug,targetPlayback } = options
+      const enabled = options.mask ?? configuredLayers
       const t=Math.min(duration,Math.max(0,time))
       if(!clip && t>=duration-1e-6)return
       const u=progress(t)
@@ -226,6 +251,13 @@ export function prepareScene(input: Action, settings: CombatSettings = standardC
       const actorOpacity = opacity * (spell?.style === 'blink' ? clamp(Math.abs(u-spell.release-.018)/.079) : 1)
       const body=actors && settings.showActor
       const subject=actors && settings.showTarget && !clip
+      if (workspace && workspace.owner!==owner) {
+        workspace.owner = owner
+        fields = workspace.fields ??= [new CombatParticles(),new CombatParticles(),new CombatParticles()]
+        for (const pool of fields) pool.clear()
+        tick=nextHit=nextStep=0
+        cachedTime=-1
+      }
       fields ??= [new CombatParticles(),new CombatParticles(),new CombatParticles()]
       const [particles,material,dust] = fields
       if(cachedTime!==t){
@@ -244,12 +276,15 @@ export function prepareScene(input: Action, settings: CombatSettings = standardC
           dust.draw(p,layer,statusPalette.earth)
           if(subject && enabled.has('target')) material.draw(p,layer,statusPalette.earth)
         }
-        if(trails && spell)spellCues(p,spell,source!,[q.body.root,-25],at,u,layer,c,seed,settings,opacity)
+        if(spell)spellCues(p,spell,source!,[q.body.root,-25],at,u,layer,c,seed,settings,opacity,enabled)
       } else {
         if(subject && enabled.has('target')) {
           const flipTarget = settings.targetTuning?.facing==='right'
           const body = settings.targetY || flipTarget ? transformPainter(p,[flipTarget ? 2*at[0] : 0,settings.targetY ?? 0],flipTarget) : p
-          drawTarget(body,settings.target,at[0],u*span,t,spell?.harmless ? [] : hits.map(hit => flipTarget ? { ...hit,direction:[-hit.direction[0],hit.direction[1]] } : hit),opacity,settings.health,settings.damage,tuning)
+          const contacts = targetPlayback?.hits ?? hits
+          drawTarget(body,settings.target,at[0],targetPlayback?.time ?? u*span,t,
+            flipTarget ? contacts.map(hit => ({...hit,direction:[-hit.direction[0],hit.direction[1]]})) : contacts,
+            opacity,settings.health,settings.damage,tuning,targetPlayback?.damageBefore)
           material.draw(p,'front',settings.target==='construct' ? statusPalette.arcane : settings.target==='armor' ? statusPalette.physical : statusPalette.earth)
         }
         if(body && (enabled.has('character') || enabled.has('weapon'))) {
@@ -261,23 +296,23 @@ export function prepareScene(input: Action, settings: CombatSettings = standardC
           else { off?.(p); main?.(p) }
         }
         if((enabled.has('trail') || trails && enabled.has('weapon')) && trail.length) paintTrail(p,c,sampled,trail,u,opacity,gear!)
-        if(trails && spell)spellCues(p,spell,source!,[q.body.root,-25],at,u,layer,c,seed,settings,opacity)
+        if(spell)spellCues(p,spell,source!,[q.body.root,-25],at,u,layer,c,seed,settings,opacity,enabled)
       }
-      if(trails && melee) for(const [i,hit] of hits.entries()){
+      if((trails || enabled.has('impact') || enabled.has('projectile')) && melee && (settings.power ?? 1)>0) for(const [i,hit] of hits.entries()){
         const a=t-impactTimes[i]
-        if(a>=0&&a<.45){
-          const art={ p,c,t:Math.min(.99,a/.45),s:(11+history!.hits[i].power*7)*(settings.radius ?? 1),n:8,from:q.main,to:hit.at,
+        if((trails || enabled.has('impact')) && a>=0 && a<.45){
+          const art={ p,c,t:Math.min(.99,a/.45),s:(11+history!.hits[i].power*7)*(settings.radius ?? 1)*Math.sqrt(settings.power ?? 1),n:8,from:q.main,to:hit.at,
             at:hit.at,f:opacity*(1-a/.45),seed:seed+i*71,layer }
           corona(art)
           if(hit.ground && settings.shockwave!==0)shockwave({...art,at:[hit.at[0],0],s:art.s*1.25*(settings.shockwave ?? 1),n:2})
         }
         const fireAt=melee.strikes[i][0]-melee.strikes[i][1]*.32
-        if(gear?.grip==='bow'&&u>=fireAt&&u<=melee.strikes[i][0]) {
+        if((trails || enabled.has('projectile')) && gear?.grip==='bow' && u>=fireAt&&u<=melee.strikes[i][0]) {
           const release=sampled(fireAt)
           arrow({ p,c,t:(u-fireAt)/(melee.strikes[i][0]-fireAt),s:24,n:5,from:release.tip,to:hit.at,at:hit.at,f:opacity,seed,layer })
         }
       }
-      if(trails)particles.draw(p,layer,c)
+      if(trails || enabled.has('impact'))particles.draw(p,layer,c)
       if (layer==='front' && debug?.length) {
         const cyan = '#71f4dd', yellow = '#ffe27b'
         const dot = (point:Point,color = cyan) => p.pixel(point[0],point[1],color,3)
@@ -304,7 +339,7 @@ export function prepareScene(input: Action, settings: CombatSettings = standardC
         }
         if (debug.includes('particles')) for (let i=0;i<Math.ceil((particles.size+material.size+dust.size)/4);i++) p.plot(i-55,5,ink(cyan))
       }
-      if(trails && spell?.harmless && u>spell.release && u<spell.release+.22){
+      if((trails || enabled.has('spell')) && spell?.harmless && u>spell.release && u<spell.release+.22){
         sigil({p,c,t:(u-spell.release)/.22,s:14,n:6,from:q.main,to:at,at:[q.body.root,0],f:opacity*.42,seed,layer})
       }
     },

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, Heart, Maximize, Minimize, Pause, Play, Repeat2, RotateCcw, StepBack, StepForward, X } from 'lucide-react'
 import { palettes } from '../effects/taxonomy.ts'
 import { findEntry, library } from '../effects/library.ts'
@@ -12,6 +12,7 @@ import type { Overlay } from '../engine/combat/settings.ts'
 import type { configureCombatEffect } from '../effects/repertoire/effect.ts'
 import { appearanceParameters, identityAppearance } from '../engine/appearance.ts'
 import type { AppearanceKey } from '../engine/appearance.ts'
+import type { StudioDraft } from '../editor/project-model.ts'
 import { editorShortcut, useHistory } from '../editor/history.ts'
 import { ExportControls } from './ExportControls.tsx'
 import { TimelineMarkers } from './TimelineMarkers.tsx'
@@ -30,6 +31,7 @@ interface Props {
   favorite: boolean
   reducedMotion: boolean
   onClose: () => void
+  onStudio: (draft: StudioDraft) => void
   onFavorite: () => void
   onSelect: (effect: LibraryEntry) => void
   onAdjacent: (offset: number) => void
@@ -38,7 +40,7 @@ interface Props {
 const defaults = { combat:standardCombat, appearance:identityAppearance, paletteName:'original' as keyof typeof palettes | 'original',
   customPalette:undefined as Palette | undefined, seed:undefined as number | undefined, speed:1, loop:true, blendSeconds:.18 }
 
-export function Inspector({ entry,effect,configure,error,favorite,reducedMotion,onClose,onFavorite,onSelect,onAdjacent }: Props) {
+export function Inspector({ entry,effect,configure,error,favorite,reducedMotion,onClose,onFavorite,onSelect,onAdjacent,onStudio }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   const [expanded,setExpanded] = useState(false)
@@ -57,8 +59,9 @@ export function Inspector({ entry,effect,configure,error,favorite,reducedMotion,
   const edit = <K extends keyof typeof defaults>(key: K,value: (typeof defaults)[K],group?: string) => history.change(current => ({...current,[key]:value}),group)
   const [blend,setBlend] = useState<{ id:string; from:StagedPose; duration:number }>()
   const studio = effect && 'program' in effect && !!effect.combat
+  const [runtime] = useState(() => ({}))
   const previewCombat = useDeferredValue(combat)
-  const configured = useMemo(() => effect && 'program' in effect && effect.combat ? configure?.(effect,previewCombat) : undefined,[effect,previewCombat,configure])
+  const configured = useMemo(() => effect && 'program' in effect && effect.combat ? configure?.(effect,previewCombat,runtime) : undefined,[effect,previewCombat,configure,runtime])
   const preview = configured?.effect ?? effect
   const frames = preview?.frames ?? entry.frames
   const fps = preview && 'program' in preview ? preview.fps ?? FPS : preview ? FPS : entry.fps
@@ -85,7 +88,7 @@ export function Inspector({ entry,effect,configure,error,favorite,reducedMotion,
   const characters = !!studio || showCharacter && entry.characters
   const appearanceValue = appearance===identityAppearance ? undefined : appearance
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = dialog.current
     const opener = document.activeElement
     node?.showModal()
@@ -195,6 +198,7 @@ export function Inspector({ entry,effect,configure,error,favorite,reducedMotion,
             edit('combat',next,group)
           }} defaultSeed={effect.seed} blendSeconds={blendSeconds} onBlendChange={value => edit('blendSeconds',value,'blend')} /></Suspense>}
           {studio && <details className="inspector-group"><summary>Preview overlays</summary><div className="settings-fields">{overlays.map(item => <label className="glow-field" key={item}><input type="checkbox" checked={debug.includes(item)} onChange={event => setDebug(event.currentTarget.checked ? [...debug,item] : debug.filter(value => item!==value))} /> {item}</label>)}</div></details>}
+          {effect && <button className="secondary-button" onClick={() => onStudio({effect:entry.id,combat:studio ? combat : undefined,palette,appearance:appearanceValue,characters,seed,speed,loop})}>Open in Studio</button>}
           {effect && <ExportControls effect={effect} presentation={{ characters,palette,appearance:appearanceValue,seed,combat:studio ? combat : undefined }} studio={!!studio} />}
           <details className="inspector-group"><summary>Shortcuts and diagnostics</summary><p className="inspector-description">Space plays, R restarts, arrows step, Shift + arrows skip, Home and End seek, F focuses the timeline, Ctrl or Cmd + Z undoes. Add Shift to redo.</p><label className="glow-field"><input type="checkbox" checked={diagnostics} onChange={event => setDiagnostics(event.currentTarget.checked)} /> Show diagnostics</label></details>
         </div>

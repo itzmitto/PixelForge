@@ -1,6 +1,7 @@
 import type { AuthoredEffect, Category } from '../catalog.ts'
 import type { Action, Melee } from '../../engine/combat/timeline.ts'
 import { actionOrigin, actionSize, describeScene, prepareScene, stageGeometry, statusPalette } from '../../engine/combat/scene.ts'
+import type { SceneWorkspace } from '../../engine/combat/scene.ts'
 import type { Presentation } from '../../engine/program.ts'
 import { FPS } from '../../engine/pixels.ts'
 import { animations } from '../../characters/animations/catalog.ts'
@@ -45,15 +46,27 @@ export function animationEffect(id: ClipId): AuthoredEffect {
   return define({ clip:id },{id:`knight-${id.toLowerCase()}`,name:`Knight ${clip.name}`,category:'Moves',description:`${clip.name} on the articulated knight rig.`},['Character Effects'],.37)
 }
 
-export function configureCombatEffect(effect: AuthoredEffect, settings: import('../../engine/combat/settings.ts').CombatSettings) {
+type Configuration = { effect: AuthoredEffect; scene: ReturnType<typeof prepareScene> | undefined }
+const workspaces = new WeakMap<object,{ pool:SceneWorkspace; recent:{ effect:AuthoredEffect; settings:import('../../engine/combat/settings.ts').CombatSettings; configured:Configuration }[] }>()
+
+export function configureCombatEffect(effect: AuthoredEffect, settings: import('../../engine/combat/settings.ts').CombatSettings, runtime?: object): Configuration {
   if (!effect.combat) return { effect, scene: undefined }
-  const scene = prepareScene(effect.combat,settings,settings.seed ?? effect.seed)
+  let workspace = runtime && workspaces.get(runtime)
+  if (runtime && !workspace) { workspace = { pool:{},recent:[] };workspaces.set(runtime,workspace) }
+  const cached = workspace?.recent.find(entry => entry.effect===effect && entry.settings===settings)
+  if (cached) return cached.configured
+  const scene = prepareScene(effect.combat,settings,settings.seed ?? effect.seed,workspace?.pool)
   const fps = Math.max(FPS,settings.poseRate)
   const frames = Math.ceil(scene.duration*fps)
   const configured: AuthoredEffect = {
     ...effect, ...stageGeometry(settings), frames, fps, palette:settings.element === 'original' ? effect.palette : statusPalette[scene.status], poster: Math.min(frames-1,Math.round(effect.poster/effect.frames*frames)),loop:scene.loop,
     cameraShake: phase=>scene.shake(phase*frames/fps),
-    program: { draw(p, phase, layer, c, _seed, view) { scene.draw(p,phase*frames/fps,layer,c,view.characters ?? true,view.poseBlend,view.debug) } },
+    program: { draw(p, phase, layer, c, _seed, view) { scene.draw(p,phase*frames/fps,layer,c,view.characters ?? true,{ blend:view.poseBlend,debug:view.debug }) } },
   }
-  return { effect:configured, scene }
+  const result = { effect:configured,scene }
+  if (workspace) {
+    workspace.recent.unshift({ effect,settings,configured:result })
+    if (workspace.recent.length>5) workspace.recent.pop()
+  }
+  return result
 }

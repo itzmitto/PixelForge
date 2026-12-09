@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 
 interface Props {
@@ -17,7 +18,17 @@ export function SelectField({ name,value,options,onChange }: Props) {
 export function NumberField({ name,value,min,max,step=1,onChange,range=false }: {
   name:string; value:number; min:number; max:number; step?:number; onChange:(value:number)=>void; range?:boolean
 }) {
-  return <label>{name}{range && <small>{Number(value.toFixed(2))}</small>}<input type={range ? 'range' : 'number'} className={range ? undefined : 'number-field'} min={min} max={max} step={step} value={value}
-    onChange={event => { const n=event.currentTarget.valueAsNumber;if (Number.isFinite(n)) onChange(Math.max(min,Math.min(max,n))) }} /></label>
+  const [draft,setDraft] = useState<string>()
+  function commit(input: number) {
+    if (!Number.isFinite(input)) return
+    const next = Math.max(min,Math.min(max,step===1 ? Math.round(input) : input))
+    if (next!==value) onChange(next)
+  }
+  return <label>{name}{range && <small>{Number(value.toFixed(2))}</small>}<input type={range ? 'range' : 'number'} className={range ? undefined : 'number-field'} min={min} max={max} step={step} value={draft ?? value}
+    onBlur={event => { if (!range) { commit(event.currentTarget.valueAsNumber);setDraft(undefined) } }}
+    onKeyDown={event => { if (!range && event.key==='Enter') event.currentTarget.blur() }}
+    onChange={event => {
+      if (range) commit(event.currentTarget.valueAsNumber)
+      else setDraft(event.currentTarget.value)
+    }} /></label>
 }
-

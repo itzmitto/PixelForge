@@ -33,6 +33,7 @@ export interface CombatSettings {
   spread?: number
   velocity?: number
   cueCount?: number
+  projectileSpeed?: number
   shake?: number
   power?: number
   shockwave?: number

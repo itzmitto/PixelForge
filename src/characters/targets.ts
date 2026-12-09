@@ -30,7 +30,7 @@ const tint: Partial<Record<Status, string>> = {
 
 const digitRows = ['75557','26227','71747','71717','55711','74717','74757','71122','75757','75717']
 
-export function drawTarget(p: Painter, id: TargetId, x: number, t: number, wall: number, hits: readonly TargetHit[], opacity: number, health: boolean, damage: boolean, tuning?: TargetTuning) {
+export function drawTarget(p: Painter, id: TargetId, x: number, t: number, wall: number, hits: readonly TargetHit[], opacity: number, health: boolean, damage: boolean, tuning?: TargetTuning, damageBefore = 0) {
   const definition = targets[id]
   let last: TargetHit | undefined
   for (let i=hits.length-1;i>=0;i--) {
@@ -46,6 +46,13 @@ export function drawTarget(p: Painter, id: TargetId, x: number, t: number, wall:
   const airtime = lift && age < .63 ? Math.sin(Math.PI*age/.63)*Math.min(19,7*weight) : 0
   const lean = spring.lean + (weight > 1.2 && age < 0.87 ? Math.sin(age / 0.87 * Math.PI) ** 2 * 0.47 * (last?.direction[0] ?? 1) : 0)
   const skin = status && tint[status] ? ink(tint[status]) : undefined
+  let residual: TargetHit | undefined
+  for (let i=hits.length-1;i>=0;i--) {
+    const hit = hits[i]
+    if (t-hit.time>=.9) break
+    if (hit.time<=t && hit.status!==status && tint[hit.status]) { residual=hit;break }
+  }
+  const prior = residual && ink(tint[residual.status]!)
   const flicker = status === 'lightning' && age < 0.57 ? (Math.floor(wall * 55) % 3 - 1) * 1.6 : 0
   const pos = (u: number, v: number): Point => {
     const squashed = v * (1 - Math.min(0.28,clamp(spring.squash / 5)))
@@ -54,9 +61,10 @@ export function drawTarget(p: Painter, id: TargetId, x: number, t: number, wall:
   }
   const tone = ([r,g,b,a]: RGBA) => {
     const wash = Math.max(0, 1 - age / 1.1) * 0.65
-    return [r + ((skin?.[0] ?? r) - r) * wash + flash * 90,
-      g + ((skin?.[1] ?? g) - g) * wash + flash * 90,
-      b + ((skin?.[2] ?? b) - b) * wash + flash * 80,a] as const
+    const retained = residual ? Math.max(0,.35*(1-(t-residual.time)/.9)) : 0
+    return [r + ((skin?.[0] ?? r) - r) * wash + ((prior?.[0] ?? r)-r)*retained + flash * 90,
+      g + ((skin?.[1] ?? g) - g) * wash + ((prior?.[1] ?? g)-g)*retained + flash * 90,
+      b + ((skin?.[2] ?? b) - b) * wash + ((prior?.[2] ?? b)-b)*retained + flash * 80,a] as const
   }
   const dark = '#1b1b2b', base = definition.color
   const line = (a: Point, b: Point, width: number, color: string) => stroke(p,pos(...a),pos(...b),width,color,opacity)
@@ -193,7 +201,7 @@ export function drawTarget(p: Painter, id: TargetId, x: number, t: number, wall:
     }
   }
   if (health) {
-    const hp = clamp(1 - hits.filter(hit => hit.time <= t).reduce((sum, hit) => sum + hit.damage, 0) / (tuning?.health ?? targetTuning.health))
+    const hp = clamp(1 - hits.filter(hit => hit.time<=t).reduce((sum, hit) => sum+hit.damage,damageBefore) / (tuning?.health ?? targetTuning.health))
     const y = -definition.height-9
     stroke(p,[x-15,y],[x+15,y],2.2,'#242036',opacity)
     if (hp > 0) stroke(p,[x-14,y],[x-14+28*hp,y],0.7,hp < 0.35 ? '#dd7863' : '#9acf8d',opacity)

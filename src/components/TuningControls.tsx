@@ -1,3 +1,4 @@
+import { targets } from '../characters/targets.ts'
 import { knights } from '../characters/knights.ts'
 import type { Armor } from '../characters/knights.ts'
 import { arsenal } from '../weapons/catalog.ts'
@@ -65,6 +66,7 @@ export function TargetTuningControls({value,onChange}: TuningProps) {
   const tuning = value.targetTuning ?? {}
   const change = <K extends keyof TargetTuning>(key:K,next:TargetTuning[K]) => onChange({...value,targetTuning:{...tuning,[key]:next}},'target-'+key)
   return <div className="settings-fields">
+    <SelectField name="Base target" value={value.target} options={Object.entries(targets).map(([id,item]) => [id,item.name])} onChange={target => onChange({...value,target:target as CombatSettings['target']})} />
     <SelectField name="Stance" value={tuning.stance ?? 'idle'} options={[[ 'idle','Idle' ],[ 'blocking','Blocking' ]]} onChange={item => change('stance',item as TargetTuning['stance'])} />
     <SelectField name="Target facing" value={tuning.facing ?? 'left'} options={[[ 'left','Left' ],[ 'right','Right' ]]} onChange={item => change('facing',item as TargetTuning['facing'])} />
     {([['mass','Mass',.25,3],['resistance','Knockback resistance',0,1],['recovery','Recovery speed',.25,3],['stiffness','Spring stiffness',.25,3],['damping','Damping',.25,3],

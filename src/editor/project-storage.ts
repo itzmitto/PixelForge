@@ -26,7 +26,7 @@ const numeric = {
   distance:[-100,120],knockback:[0,3],hitStop:[0,3],attackRate:[.25,4],intensity:[0,4],lifetime:[.1,4],scale:[.1,4],lighting:[0,4],
   seed:[0,4294967295],actorX:[-48,48],actorY:[-48,32],targetY:[-48,32],groundY:[-28,28],stageWidth:[128,512],stageHeight:[96,320],
   cameraX:[-128,128],cameraY:[-96,96],cameraZoom:[.25,3],gravity:[0,3],drag:[0,3],wind:[-100,100],turbulence:[0,3],
-  particleSize:[.25,3],spread:[0,4],velocity:[0,4],cueCount:[.25,3],shake:[0,4],power:[0,4],shockwave:[0,3],radius:[.25,3],
+  projectileSpeed:[.55,2.4],particleSize:[.25,3],spread:[0,4],velocity:[0,4],cueCount:[.25,3],shake:[0,4],power:[0,4],shockwave:[0,3],radius:[.25,3],
 } as const
 const armorKeys = ['name','metal','cloth','visor','helmet','shoulder','cape','chest','gauntlets','boots','belt','visorLight']
 

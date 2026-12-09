@@ -5,7 +5,7 @@ import { statusPalette } from '../engine/combat/scene.ts'
 import type { CombatSettings } from '../engine/combat/settings.ts'
 import type { Action } from '../engine/combat/timeline.ts'
 import { TargetTuningControls } from './TuningControls.tsx'
-import { poseRates, sceneLayers } from '../engine/combat/timeline.ts'
+import { hasProjectileSpeed, poseRates, sceneLayers } from '../engine/combat/timeline.ts'
 import { arsenal } from '../weapons/catalog.ts'
 import { NumberField, SelectField } from './SelectField.tsx'
 
@@ -67,7 +67,7 @@ export function CombatControls({ value, onChange, defaultSeed, blendSeconds, onB
       </div>
       <p className="mono layer-label">Preview and full export layers</p>
       <div className="settings-fields toggle-fields">
-        {sceneLayers.map(layer=><label key={layer} className="glow-field">
+        {sceneLayers.filter(layer => !['spell','projectile','impact'].includes(layer)).map(layer=><label key={layer} className="glow-field">
           <input type="checkbox" checked={value.layers.includes(layer)}
             onChange={event=>change('layers',event.target.checked ? [...value.layers,layer] : value.layers.filter(item=>item!==layer))} />
           {layer[0].toUpperCase()+layer.slice(1)}
@@ -79,9 +79,9 @@ export function CombatControls({ value, onChange, defaultSeed, blendSeconds, onB
         ['stageWidth','Stage width',128,512,1,256],['stageHeight','Stage height',96,320,1,144],['cameraX','Camera pan X',-128,128,1,0],['cameraY','Camera pan Y',-96,96,1,0],['cameraZoom','Camera zoom',.25,3,.05,1],
         ['gravity','Particle gravity',0,3,.05,1],['drag','Particle drag',0,3,.05,1],['wind','Wind force',-100,100,1,0],['turbulence','Turbulence',0,3,.05,1],
         ['particleSize','Particle size',.25,3,.05,1],['spread','Particle spread',0,4,.05,1],['velocity','Particle velocity',0,4,.05,1],['cueCount','Spell density',.25,3,.05,1],
-        ['shake','Screen shake',0,4,.05,1],['power','Impact intensity',0,4,.05,1],['radius','Impact radius',.25,3,.05,1],['shockwave','Shockwave size',0,3,.05,1]] as const).filter(([key]) =>
+        ['projectileSpeed','Projectile speed',.55,2.4,.05,1],['shake','Screen shake',0,4,.05,1],['power','Impact intensity',0,4,.05,1],['radius','Impact radius',.25,3,.05,1],['shockwave','Shockwave size',0,3,.05,1]] as const).filter(([key]) =>
           (!['gravity','drag','wind','turbulence','particleSize','spread','velocity'].includes(key) || particles) && (key!=='cueCount' || !!spell) &&
-          (!['shake','power','targetY'].includes(key) || hit) && (!['radius','shockwave'].includes(key) || melee)).map(([key,name,min,max,step,initial]) =>
+          (key!=='projectileSpeed' || !!spell && hasProjectileSpeed(spell)) && (!['shake','power','targetY'].includes(key) || hit) && (!['radius','shockwave'].includes(key) || melee)).map(([key,name,min,max,step,initial]) =>
           <NumberField key={key} name={name} value={value[key] ?? initial} min={min} max={max} step={step} range={!['stageWidth','stageHeight'].includes(key)} onChange={amount => change(key,amount,key)} />)}
     </div></details>
     {hit && <details className="inspector-group"><summary>Target reactions</summary><TargetTuningControls value={value} onChange={onChange} /></details>}
