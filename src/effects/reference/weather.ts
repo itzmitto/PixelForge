@@ -37,6 +37,8 @@ function clouds(a:Parameters<Drawing>[0],t:number,fog=false){
   }
 }
 
+const gustSnow = falling(89,.63,(x,y,u,i,a)=>a.line([x-15-i%5,y-3],[x,y],i%5?2:4,.57,swell(u)*.78))
+
 export const weather = {
   aurora(a,t){
     for(let strand=0;strand<3;strand++){
@@ -49,7 +51,7 @@ export const weather = {
     }
     for(let i=0;i<27;i++)a.pixel(a.rnd(i)*138-69,a.rnd(i+31)*62-39,4,.3+.5*Math.abs(wave(t+i*.27)))
   },
-  blizzard(a,t){clouds(a,t,true);falling(89,.63,(x,y,u,i,a)=>a.line([x-15-i%5,y-3],[x,y],i%5?2:4,.57,swell(u)*.78))(a,t)},
+  blizzard(a,t){clouds(a,t,true);gustSnow(a,t)},
   'cherry-blossoms':falling(48,.17,(x,y,u,i,a)=>{
     const xx=x+wave(u*2+i*.08)*10,k=1.5+Math.abs(wave(u*4+i*.23))*2.2
     a.shape([[xx-k,y],[xx,y-2],[xx+k,y-1],[xx+1,y+2],[xx-k*.5,y+2]],i%2?3:4,swell(u))

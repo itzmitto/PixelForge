@@ -1,3 +1,6 @@
+import { body, tint } from './actor.ts'
+import { pose } from '../../characters/animations/poses.ts'
+import { ink } from '../../engine/painter.ts'
 import { clamp, cycle, out, swell, wave } from './art.ts'
 import type { Art, Drawing } from './art.ts'
 import type { Point } from '../../engine/pixels.ts'
@@ -147,12 +150,17 @@ export const impacts = {
   'crit-hit'(a,t){burst(a,t,0,0,43,13);a.motif(shockwave,t,[0,11],40,3);scatter(a,t,0,0,{count:38,spread:114,velocity:58,gravity:85,size:1.73})},
   'ground-slam'(a,t){a.motif(fault,t,[0,29],54,8);a.motif(shockwave,t,[0,27],58,4);a.motif(mist,t,[0,23],35,11);scatter(a,t,0,29,{count:37,spread:113,velocity:93,gravity:139,size:2.5})},
   'heavy-landing'(a,t){
+    const landing=out(t*3)
+    body(a,t,undefined,0,Math.round(-22*(1-landing)),1,
+      pose({hip:[0,-16+swell(landing)*6],chest:[swell(landing)*8,-29+swell(landing)*9],frontFoot:[8,-2]}))
     a.motif(shockwave,t,[0,25],54,2)
     a.motif(shockwave,(t-.20)*1.25,[6,24],41,2)
     a.motif(fault,t,[0,27],36,6,.94)
     scatter(a,t,2,23,{count:26,spread:95,velocity:51,gravity:103,size:1.8})
   },
   'hit-flash'(a,t){
+    body(a,t,(_x,_y,c)=>tint(c,ink(a.palette[5]),1-out(t*1.8)),-3,0,1,
+      pose({hip:[-2,-14],chest:[-swell(t)*10,-28],hand:[10,-19],rear:[-5,-31]}))
     a.shape([[-20,-9],[-8,-19],[-5,1],[9,-14],[12,-2],[26,1],[9,7],[6,22],[-4,13],[-23,20],[-14,2]],2,.48+.4*swell(t*2))
     for(let i=0;i<9;i++){
       const u=i*.68
@@ -181,6 +189,7 @@ export const impacts = {
     a.line([-17,18],[18,18],1,.81)
   },
   'shield-block'(a,t){
+    body(a,t,undefined,-8,0,1,pose({hip:[-1,-14],chest:[-3,-26],hand:[11,-29],rear:[9,-19],rearDepth:6}))
     a.motif(ward,t,[7,0],30,7)
     a.motif(bolt,t,[7,0],6,9,.88,[57,-9],[28,-2])
     a.shine(29,-2,11*swell(t),5);scatter(a,t,25,-2,{count:23,spread:74,velocity:51,gravity:95,reverse:true})
@@ -189,10 +198,13 @@ export const impacts = {
 
 export const closeCombat = {
   'claw-swipe'(a,t){
+    const u=swell(t)
+    body(a,t,undefined,-37,0,1,pose({hip:[0,-17+u*2],chest:[u*9,-30],hand:[9+u*12,-38+u*16],rear:[-6,-23]}))
     for(let i=0;i<3;i++)a.motif(crescent,(t-i*.11)*1.35,[-17+i*11,3-i*4],26,5+i, .92)
     scatter(a,t,3,5,{count:24,spread:79,velocity:51,gravity:77})
   },
   'whip-crack'(a,t){
+    body(a,t,undefined,-49,0,1,pose({chest:[swell(t)*6,-29],hand:[8+swell(t)*9,-26+wave(t)*6],rear:[-7,-23]}))
     let previous:Point=[-54,9]
     const reach=out(t*2.35)
     for(let i=1;i<=38;i++){

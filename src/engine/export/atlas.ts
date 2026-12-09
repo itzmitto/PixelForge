@@ -8,39 +8,8 @@ import type { Palette, Point, Resolution } from '../pixels.ts'
 import { createRasterRenderer } from '../program.ts'
 import type { Presentation } from '../program.ts'
 
-export const frameCounts = [12,24,30,48,60,90,120,180,240] as const
-export const exportRates = [12,15,24,30,60] as const
-export const exportModes = {
-  sheet: 'PNG sprite sheet', json: 'JSON metadata', pair: 'PNG + JSON ZIP',
-  frames: 'Individual PNG frames ZIP', complete: 'Complete animation ZIP',
-} as const
-export const renderSets = {
-  combat: 'Full combat',character:'Character only',weapon:'Weapon only',spell:'Spell only',
-  target:'Target reaction',ground:'Ground only',back:'Back effects',front:'Front effects',light:'Emissive light',
-} as const
-export type RenderSet = keyof typeof renderSets
-export type ExportMode = keyof typeof exportModes
-
-export interface AtlasOptions {
-  count: number
-  fps: number
-  seconds: number
-  timing: 'frames' | 'native' | 'custom'
-  columns: number
-  padding: number
-  scale: number
-  width: number
-  height: number
-  background: string | null
-  mode: ExportMode
-  set: RenderSet
-  separated: boolean
-}
-
-export const standardExport: AtlasOptions = {
-  count:60,fps:30,seconds:2,timing:'frames',columns:10,padding:0,scale:1,width:0,height:0,
-  background:null,mode:'pair',set:'combat',separated:false,
-}
+import type { AtlasOptions, RenderSet } from './options.ts'
+export * from './options.ts'
 
 const layers: Record<Exclude<RenderSet,'combat'>, readonly SceneLayer[]> = {
   character:['character'],weapon:['weapon','light'],spell:['back','front','light'],target:['target','light'],
@@ -88,7 +57,9 @@ export function createAtlas(effect: Effect, presentation: Presentation, options:
   const legacyPainter = !scene && !renderer ? new Painter(raster) : undefined
   const offset: Point = [Math.floor((baseWidth-sourceSize[0])/2),Math.floor((baseHeight-sourceSize[1])/2)]
   const pivot = { x:(origin[0]+offset[0])*scale,y:(origin[1]+offset[1])*scale }
-  const loop = scene?.loop ?? effect.loop
+  const nativeLoop = scene?.loop ?? effect.loop
+  const loopMode = !options.loopMode || options.loopMode==='source' ? (nativeLoop?'loop':'one-shot') : options.loopMode
+  const loop = loopMode!=='one-shot' 
   const animationId=scene?.animation ? `knight-${scene.animation.toLowerCase()}` : effect.id
   const file = (index: number) => `${animationId}-${String(index).padStart(3,'0')}.png`
   const frames = Array.from({length:count},(_,i) => {
@@ -117,9 +88,9 @@ export function createAtlas(effect: Effect, presentation: Presentation, options:
     meta:{
       app:'PixelForge',version:'2.0',image:`${name}.png`,format:'RGBA8888',
       size:{w:layout.width,h:layout.height},scale:String(scale),
-      frameTags:[{ name:animationId,from:0,to:count-1,direction:'forward' }],
+      frameTags:[{ name:animationId,from:0,to:count-1,direction:loopMode==='ping-pong'?'pingpong':'forward' }],
       pixelforge:{
-        animationId,displayName:effect.name,fps,frameCount:count,duration,nativeDuration:native,loop,loopMode:loop?'loop':'one-shot',pivot,
+        animationId,displayName:effect.name,fps,frameCount:count,duration,nativeDuration:native,loop,loopMode,pivot,
         category:effect.category,element:scene?.status ?? effect.category,weapon:scene?.weapon,target:scene && !scene.animation ? settings.target : undefined,
         weaponSockets:sockets,phaseMarkers:markers,hitEvents:markers.filter(m=>m.type==='contact'),
         impactFrameIndices:markers.filter(m=>m.type==='contact').map(m=>m.frame),

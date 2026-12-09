@@ -1,6 +1,6 @@
 import { useEffect, useImperativeHandle, useRef } from 'react'
 import type { CSSProperties, RefObject } from 'react'
-import { watchViewport } from '../engine/visibility.ts'
+import { watchDocument, watchViewport } from '../engine/visibility.ts'
 import { animateWhileVisible, frameAt } from '../engine/playback.ts'
 import { FPS, renderFrame } from '../engine/pixels.ts'
 import type { Palette } from '../engine/pixels.ts'
@@ -40,6 +40,13 @@ export function EffectCanvas({ effect, playing, loop = true, speed = 1, restart 
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const playback = useRef({ effect, restart: 0, elapsed: (effect.poster + 0.00001) * 1000 / fps, blend, blendTime:0 })
 
+  const resident = useRef<{
+    effect: Effect
+    presentation: Presentation
+    renderer: ReturnType<typeof createRasterRenderer>
+    image: ImageData
+  }>(undefined)
+
   const seek = useRef<(frame: number) => void>(() => {})
   useImperativeHandle(ref, () => frame => seek.current(frame), [])
 
@@ -47,9 +54,7 @@ export function EffectCanvas({ effect, playing, loop = true, speed = 1, restart 
     const canvas = canvasRef.current
     if (!canvas) return
     let ctx: CanvasRenderingContext2D | null = null
-    const presentation: Presentation = { characters,palette }
-    let renderer: ReturnType<typeof createRasterRenderer> | undefined
-    let image: ImageData | undefined
+    let buffer: typeof resident.current
     let visible = false
     const state = playback.current
     if (state.effect.id !== effect.id || state.restart !== restart) {
@@ -72,26 +77,31 @@ export function EffectCanvas({ effect, playing, loop = true, speed = 1, restart 
         if (!ctx) return
         ctx.imageSmoothingEnabled = false
         if ('program' in effect) {
-          renderer = createRasterRenderer(effect,presentation)
-          image = ctx.createImageData(...effect.size)
+          const cached=resident.current
+          if(cached?.effect===effect && cached.presentation.characters===characters && cached.presentation.palette===palette) buffer=cached
+          else {
+            const presentation: Presentation={characters,palette}
+            buffer=resident.current={ effect,presentation,renderer:createRasterRenderer(effect,presentation),
+              image:cached && cached.image.width===effect.size[0] && cached.image.height===effect.size[1]
+                ? cached.image : ctx.createImageData(...effect.size) }
+          }
         }
       }
       const phaseBlend = blend && state.blendTime < blend.duration
       if (phaseBlend) {
         state.blendTime = Math.min(blend.duration,state.blendTime + delta/1000)
-        presentation.poseBlend = { from:blend.from,progress:state.blendTime/blend.duration }
+        if(buffer) buffer.presentation.poseBlend = { from:blend.from,progress:state.blendTime/blend.duration }
       } else {
-        presentation.poseBlend = undefined
+        if(buffer) buffer.presentation.poseBlend = undefined
         state.elapsed = Math.min(loop ? Infinity : total,state.elapsed + (playing ? delta*speed : 0))
       }
       const frame = frameAt(state.elapsed, effect.frames, loop, fps)
       if (loop) state.elapsed %= total
       if (frame !== previous || phaseBlend) {
         previous = frame
-        if (renderer) {
-          const output = image!
-          renderer.render(frame).composite(output.data)
-          ctx!.putImageData(output, 0, 0)
+        if (buffer) {
+          buffer.renderer.render(frame).composite(buffer.image.data)
+          ctx!.putImageData(buffer.image, 0, 0)
         } else if ('draw' in effect) {
           renderFrame(ctx!, effect.draw, frame, effect.frames, palette, effect.size)
         }
@@ -109,7 +119,7 @@ export function EffectCanvas({ effect, playing, loop = true, speed = 1, restart 
       state.elapsed = (Math.max(0, Math.min(effect.frames - 1, frame)) + 0.00001) * 1000 / fps
       previous = -1
       if (blend) state.blendTime = blend.duration
-      if (canvas!.getClientRects().length && (!playing || visible)) draw(0)
+      if (visible) draw(0)
     }
 
     let subscription = playing || blend&&state.blendTime<blend.duration ? animateWhileVisible(canvas,delta=>{
@@ -125,11 +135,11 @@ export function EffectCanvas({ effect, playing, loop = true, speed = 1, restart 
       if (inView) draw(0)
     })
     const refresh = () => { if (!playing && visible) draw(0) }
-    if (!playing) document.addEventListener('visibilitychange',refresh)
+    const stopPage = playing ? undefined : watchDocument(refresh)
     return () => {
       subscription?.stop()
       stop?.()
-      if (!playing) document.removeEventListener('visibilitychange',refresh)
+      stopPage?.()
       seek.current = () => {}
       canvas.style.translate = ''
     }

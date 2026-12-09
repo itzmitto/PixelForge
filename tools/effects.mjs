@@ -6,7 +6,7 @@ import { record } from './lib/record.mjs'
 import { check, sampler } from './lib/sample.mjs'
 
 const [command, reference, ...flags] = process.argv.slice(2)
-const key = category => category.toLowerCase()
+const key = category => category === 'Spawn & Death' ? 'spawn' : category === 'Sci-fi' ? 'scifi' : category.toLowerCase()
 const nameOf = id => id.split('-').map(word => word[0].toUpperCase() + word.slice(1)).join(' ')
 
 try {

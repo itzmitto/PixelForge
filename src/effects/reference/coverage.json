@@ -5,1222 +5,1954 @@
     "arcane/arcane-beam": {
       "effect": "ref-arcane-beam",
       "match": "new",
-      "behavior": "A continuous runic beam sends moving ripples between its two bright anchors."
+      "behavior": "A continuous runic beam sends moving ripples between its two bright anchors.",
+      "loop": true,
+      "acting": true,
+      "referenceSeconds": 1.2
     },
     "arcane/arcane-missiles": {
       "effect": "arcane-missiles",
       "match": "existing",
-      "behavior": "Three violet projectiles fan from a socket and arrive at staggered contacts."
+      "behavior": "Three violet projectiles fan from a socket and arrive at staggered contacts.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 1.75
     },
     "arcane/arcane-orb": {
       "effect": "arcane-orb",
       "match": "new",
-      "behavior": "Two tilted rings turn around a smoky, faceted core."
+      "behavior": "Two tilted rings turn around a smoky, faceted core.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 2.4
     },
     "arcane/blink-in": {
       "effect": "blink-in",
       "match": "new",
-      "behavior": "Particles collect into a slit that opens over the arriving knight."
+      "behavior": "Particles collect into a slit that opens over the arriving knight.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 1.4
     },
     "arcane/blink-out": {
       "effect": "blink-out",
       "match": "new",
-      "behavior": "The armor compresses into a glowing seam and streams away."
+      "behavior": "The armor compresses into a glowing seam and streams away.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 1.6
     },
     "arcane/magic-circle-cast": {
       "effect": "magic-circle",
       "match": "existing",
-      "behavior": "Interlocking floor runes brighten into rising glyphs and a column."
+      "behavior": "Interlocking floor runes brighten into rising glyphs and a column.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 3.9
     },
     "arcane/mana-burst": {
       "effect": "combat-mana-explosion",
       "match": "existing",
-      "behavior": "A concentrated mana prism bursts into a sharp ring, angular fragments and runes."
+      "behavior": "A concentrated mana prism bursts into a sharp ring, angular fragments and runes.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 1.8
     },
     "arcane/portal": {
       "effect": "portal",
       "match": "new",
-      "behavior": "A thin vertical split bends its rim around a dark center."
+      "behavior": "A thin vertical split bends its rim around a dark center.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 2.4
     },
     "arcane/rune-circle": {
       "effect": "rune-circle",
       "match": "new",
-      "behavior": "Chasing points travel across a perspective runic seal."
+      "behavior": "Chasing points travel across a perspective runic seal.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 4
     },
     "arcane/spell-charge": {
       "effect": "spell-charge",
       "match": "new",
-      "behavior": "Spiral sparks fold around a growing hand-sized sphere."
+      "behavior": "Spiral sparks fold around a growing hand-sized sphere.",
+      "loop": true,
+      "acting": true,
+      "referenceSeconds": 1.6
     },
     "arcane/star-fall": {
       "effect": "star-fall",
       "match": "new",
-      "behavior": "Staggered violet stars fall along angled paths and flare at the floor."
+      "behavior": "Staggered violet stars fall along angled paths and flare at the floor.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 2.5
     },
     "arcane/time-stop": {
       "effect": "time-stop",
       "match": "new",
-      "behavior": "Clock hands slow into a fracture before the dial breaks."
+      "behavior": "Clock hands slow into a fracture before the dial breaks.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 3.6
     },
     "critters/bat": {
       "effect": "bat",
       "match": "new",
-      "behavior": "A scalloped pair of wings folds, dips and opens in a looping flight."
+      "behavior": "A scalloped pair of wings folds, dips and opens in a looping flight.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 2.4
     },
     "critters/bird": {
       "effect": "bird",
       "match": "new",
-      "behavior": "A long-tailed bird banks through a flapping flight cycle."
+      "behavior": "A long-tailed bird banks through a flapping flight cycle.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 2.4
     },
     "critters/butterfly": {
       "effect": "butterfly",
       "match": "new",
-      "behavior": "Spotted wings fold around a narrow articulated body."
+      "behavior": "Spotted wings fold around a narrow articulated body.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 3.2
     },
     "critters/eyeball": {
       "effect": "eyeball",
       "match": "new",
-      "behavior": "A wandering iris looks across a drifting eye with trailing filaments."
+      "behavior": "A wandering iris looks across a drifting eye with trailing filaments.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 3.2
     },
     "critters/fish-school": {
       "effect": "fish-school",
       "match": "new",
-      "behavior": "Six fish wave their tails and change direction along staggered paths."
+      "behavior": "Six fish wave their tails and change direction along staggered paths.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 4.8
     },
     "critters/flying-skull": {
       "effect": "flying-skull",
       "match": "new",
-      "behavior": "A bobbing skull trails dim points of light and a loose jaw."
+      "behavior": "A bobbing skull trails dim points of light and a loose jaw.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 2.4
     },
     "critters/frog": {
       "effect": "frog",
       "match": "new",
-      "behavior": "A wide frog kicks into a hop, lands and flicks its tongue."
+      "behavior": "A wide frog kicks into a hop, lands and flicks its tongue.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 2.6
     },
     "critters/ghost": {
       "effect": "ghost",
       "match": "new",
-      "behavior": "A rippling translucent sheet floats around two shaded eyes."
+      "behavior": "A rippling translucent sheet floats around two shaded eyes.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 2.4
     },
     "critters/jellyfish": {
       "effect": "jellyfish",
       "match": "new",
-      "behavior": "A ribbed bell contracts as its tentacles stream behind it."
+      "behavior": "A ribbed bell contracts as its tentacles stream behind it.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 3.2
     },
     "critters/slime": {
       "effect": "slime",
       "match": "new",
-      "behavior": "A squash-and-stretch jelly hops in a low arc."
+      "behavior": "A squash-and-stretch jelly hops in a low arc.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 1.8
     },
     "critters/snake": {
       "effect": "snake",
       "match": "new",
-      "behavior": "Alternating bands travel down the body toward a flicking tongue."
+      "behavior": "Alternating bands travel down the body toward a flicking tongue.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 2.4
     },
     "critters/wisp": {
       "effect": "wisp",
       "match": "new",
-      "behavior": "A wandering light spirals above a tapering tail."
+      "behavior": "A wandering light spirals above a tapering tail.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 3.2
     },
     "explosions/barrel-explosion": {
       "effect": "barrel-explosion",
       "match": "new",
-      "behavior": "A banded barrel sparks, splits and sends burning fragments outward."
+      "behavior": "A banded barrel sparks, splits and sends burning fragments outward.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 5.2
     },
     "explosions/big-explosion": {
       "effect": "big-explosion",
       "match": "new",
-      "behavior": "A huge floor blast rolls into a climbing mushroom cloud."
+      "behavior": "A huge floor blast rolls into a climbing mushroom cloud.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 7.2
     },
     "explosions/cartoon-pow": {
       "effect": "cartoon-pow",
       "match": "new",
-      "behavior": "A drawn POW mark springs out over a jagged comic burst."
+      "behavior": "A drawn POW mark springs out over a jagged comic burst.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 1.05
     },
     "explosions/dirt-explosion": {
       "effect": "dirt-explosion",
       "match": "new",
-      "behavior": "Dense clods arc over a wide split in the ground."
+      "behavior": "Dense clods arc over a wide split in the ground.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 3.6
     },
     "explosions/firework-burst": {
       "effect": "firework-burst",
       "match": "new",
-      "behavior": "A rising light breaks into a round burst of falling fragments."
+      "behavior": "A rising light breaks into a round burst of falling fragments.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 3.6
     },
     "explosions/firework-rocket": {
       "effect": "firework-rocket",
       "match": "new",
-      "behavior": "A shell coasts upward and unrolls several long falling fronds."
+      "behavior": "A shell coasts upward and unrolls several long falling fronds.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 3.8
     },
     "explosions/grenade": {
       "effect": "grenade",
       "match": "new",
-      "behavior": "A tumbling charge flashes and scatters sharp fragments across the floor."
+      "behavior": "A tumbling charge flashes and scatters sharp fragments across the floor.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 4.2
     },
     "explosions/implosion": {
       "effect": "implosion",
       "match": "new",
-      "behavior": "Concentric marks collapse into a dark point and pop back outward."
+      "behavior": "Concentric marks collapse into a dark point and pop back outward.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 1.65
     },
     "explosions/nuke": {
       "effect": "nuke",
       "match": "new",
-      "behavior": "A bright rising column widens into a smoky cap and sends out a broad floor ring."
+      "behavior": "A bright rising column widens into a smoky cap and sends out a broad floor ring.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 9
     },
     "explosions/plasma-explosion": {
       "effect": "plasma-explosion",
       "match": "new",
-      "behavior": "A violet shell expands around several short electrical branches."
+      "behavior": "A violet shell expands around several short electrical branches.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 1.7
     },
     "explosions/small-explosion": {
       "effect": "small-explosion",
       "match": "new",
-      "behavior": "A compact ground detonation lifts a warm cloud and scattered debris."
+      "behavior": "A compact ground detonation lifts a warm cloud and scattered debris.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 5.4
     },
     "explosions/smoke-bomb": {
       "effect": "smoke-bomb",
       "match": "new",
-      "behavior": "A small canister leaks a low blanket of dark rolling smoke."
+      "behavior": "A small canister leaks a low blanket of dark rolling smoke.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 5
     },
     "fire/brazier": {
       "effect": "brazier",
       "match": "new",
-      "behavior": "Fire rolls from a shallow metal brazier balanced on three legs."
+      "behavior": "Fire rolls from a shallow metal brazier balanced on three legs.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 3
     },
     "fire/campfire": {
       "effect": "campfire",
       "match": "new",
-      "behavior": "Folded orange tongues and sparks lift from crossed logs."
+      "behavior": "Folded orange tongues and sparks lift from crossed logs.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 3
     },
     "fire/candle": {
       "effect": "candle",
       "match": "new",
-      "behavior": "A wax taper throws a tiny flame above the dish while a bead runs down one side."
+      "behavior": "A wax taper throws a tiny flame above the dish while a bead runs down one side.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 4
     },
     "fire/fire-breath": {
       "effect": "ref-fire-breath",
       "match": "new",
-      "behavior": "A continuous tapered fire cone trails hot flecks and breaks into mottled tongues."
+      "behavior": "A continuous tapered fire cone trails hot flecks and breaks into mottled tongues.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 1.5
     },
     "fire/fire-ring": {
       "effect": "fire-ring",
       "match": "new",
-      "behavior": "A broad ring of fire races along the floor from a marked stance and leaves glowing coals."
+      "behavior": "A broad ring of fire races along the floor from a marked stance and leaves glowing coals.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 3.9
     },
     "fire/fire-tornado": {
       "effect": "fire-tornado",
       "match": "existing",
-      "behavior": "A looping fire funnel carries smoke and sparks around a scorched ground ring."
+      "behavior": "A looping fire funnel carries smoke and sparks around a scorched ground ring.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 2
     },
     "fire/fireball": {
       "effect": "ref-fireball",
       "match": "new",
-      "behavior": "An incandescent head rides a layered trail of torn embers and cooling smoke."
+      "behavior": "An incandescent head rides a layered trail of torn embers and cooling smoke.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 1.2
     },
     "fire/flame-pillar": {
       "effect": "flame-pillar",
       "match": "existing",
-      "behavior": "A narrow ground eruption cools from a bright body into embers."
+      "behavior": "A narrow ground eruption cools from a bright body into embers.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 5
     },
     "fire/flamethrower": {
       "effect": "flamethrower",
       "match": "new",
-      "behavior": "A metal nozzle spits a concentrated jet which breaks into flickering drops."
+      "behavior": "A metal nozzle spits a concentrated jet which breaks into flickering drops.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 1.6
     },
     "fire/meteor": {
       "effect": "meteor",
       "match": "existing",
-      "behavior": "A molten projectile enters the stage, breaks at the ground marker and raises smoke."
+      "behavior": "A molten projectile enters the stage, breaks at the ground marker and raises smoke.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 5
     },
     "fire/spirit-flame": {
       "effect": "spirit-flame",
       "match": "new",
-      "behavior": "An empty blue flame floats above the floor and sheds cold sparks."
+      "behavior": "An empty blue flame floats above the floor and sheds cold sparks.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 3
     },
     "fire/torch": {
       "effect": "torch",
       "match": "new",
-      "behavior": "A wrapped wall torch fans uneven flame over its iron bracket."
+      "behavior": "A wrapped wall torch fans uneven flame over its iron bracket.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 2
     },
     "holy/blessing": {
       "effect": "blessing",
       "match": "new",
-      "behavior": "Gold feathers and floor runes bathe the knight in rising particles."
+      "behavior": "Gold feathers and floor runes bathe the knight in rising particles.",
+      "loop": true,
+      "acting": true,
+      "referenceSeconds": 3
     },
     "holy/divine-shield": {
       "effect": "divine-shield",
       "match": "new",
-      "behavior": "A gold shell turns around crossing meridians and small glints."
+      "behavior": "A gold shell turns around crossing meridians and small glints.",
+      "loop": true,
+      "acting": true,
+      "referenceSeconds": 2.4
     },
     "holy/feather-burst": {
       "effect": "feather-burst",
       "match": "new",
-      "behavior": "Curled feathers open into a two-wing fan and drift down."
+      "behavior": "Curled feathers open into a two-wing fan and drift down.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 3
     },
     "holy/halo": {
       "effect": "halo",
       "match": "new",
-      "behavior": "Two thin gold rims sway overhead, trailing dust from a traveling glint."
+      "behavior": "Two thin gold rims sway overhead, trailing dust from a traveling glint.",
+      "loop": true,
+      "acting": true,
+      "referenceSeconds": 2
     },
     "holy/heal-aoe": {
       "effect": "heal-aoe",
       "match": "new",
-      "behavior": "Plus marks rise from a broad restoring circle after it opens."
+      "behavior": "Plus marks rise from a broad restoring circle after it opens.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 2.9
     },
     "holy/heal": {
       "effect": "heal",
       "match": "new",
-      "behavior": "Small plus-shaped flares rise from a restoring circle around the knight."
+      "behavior": "Small plus-shaped flares rise from a restoring circle around the knight.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 1.9
     },
     "holy/holy-pillar": {
       "effect": "divine-beam",
       "match": "existing",
-      "behavior": "A floor seal precedes a tapering gold-and-white column of light."
+      "behavior": "A floor seal precedes a tapering gold-and-white column of light.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 3.5
     },
     "holy/resurrection": {
       "effect": "resurrection",
       "match": "existing",
-      "behavior": "Light restores a prone knight as feathered fans open above the floor mark."
+      "behavior": "Light restores a prone knight as feathered fans open above the floor mark.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 4.8
     },
     "holy/smite": {
       "effect": "divine-smite",
       "match": "existing",
-      "behavior": "A descending gold column strikes a marked point with a broad shock ring."
+      "behavior": "A descending gold column strikes a marked point with a broad shock ring.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 2.8
     },
     "holy/sunburst": {
       "effect": "sunburst",
       "match": "new",
-      "behavior": "Thin radial rays turn around a dense gold core."
+      "behavior": "Thin radial rays turn around a dense gold core.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 4
     },
     "ice/blizzard-vortex": {
       "effect": "blizzard-vortex",
       "match": "new",
-      "behavior": "Crystalline snow crosses three twisting ribbons above a cold funnel."
+      "behavior": "Crystalline snow crosses three twisting ribbons above a cold funnel.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 2
     },
     "ice/freeze": {
       "effect": "freeze",
       "match": "new",
-      "behavior": "Frost climbs the armor, seals the figure in a bright cage and shatters off."
+      "behavior": "Frost climbs the armor, seals the figure in a bright cage and shatters off.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 4
     },
     "ice/frost-breath": {
       "effect": "frost-breath",
       "match": "new",
-      "behavior": "A pressurized ice cone carries bands of frost and tiny sharp flakes."
+      "behavior": "A pressurized ice cone carries bands of frost and tiny sharp flakes.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 1.2
     },
     "ice/frost-nova": {
       "effect": "combat-frost-nova",
       "match": "existing",
-      "behavior": "A marked ground ring expands into multiple rings and a crown of frost."
+      "behavior": "A marked ground ring expands into multiple rings and a crown of frost.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 3.4
     },
     "ice/ice-crystal": {
       "effect": "ice-crystal",
       "match": "new",
-      "behavior": "Facets turn through three ice tones as highlights orbit the shard."
+      "behavior": "Facets turn through three ice tones as highlights orbit the shard.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 3
     },
     "ice/ice-lance": {
       "effect": "ref-ice-lance",
       "match": "new",
-      "behavior": "A faceted spear travels through a narrow belt of crystalline frost."
+      "behavior": "A faceted spear travels through a narrow belt of crystalline frost.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 0.8
     },
     "ice/ice-shatter": {
       "effect": "ice-shatter",
       "match": "new",
-      "behavior": "A suspended block breaks into distinct sharp crystal chips."
+      "behavior": "A suspended block breaks into distinct sharp crystal chips.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 2.8
     },
     "ice/ice-spikes": {
       "effect": "ice-shards",
       "match": "existing",
-      "behavior": "A traveling line throws faceted ice blades upward and scatters chips at the end."
+      "behavior": "A traveling line throws faceted ice blades upward and scatters chips at the end.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 3
     },
     "ice/icicle-fall": {
       "effect": "icicle-fall",
       "match": "new",
-      "behavior": "A pointed ice shard drops from a thin root and breaks in powder."
+      "behavior": "A pointed ice shard drops from a thin root and breaks in powder.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 2.6
     },
     "ice/snowflake-burst": {
       "effect": "snowflake-burst",
       "match": "new",
-      "behavior": "Six-armed flakes spin outward along a flattened wave."
+      "behavior": "Six-armed flakes spin outward along a flattened wave.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 3.2
     },
     "impacts/blunt-hit": {
       "effect": "blunt-hit",
       "match": "new",
-      "behavior": "A soft central flash rolls out across two low rings of dust."
+      "behavior": "A soft central flash rolls out across two low rings of dust.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 0.9
     },
     "impacts/bullet-impact": {
       "effect": "bullet-impact",
       "match": "new",
-      "behavior": "A wall strike sends hot fragments back toward the point of origin."
+      "behavior": "A wall strike sends hot fragments back toward the point of origin.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 1.4
     },
     "impacts/crit-hit": {
       "effect": "crit-hit",
       "match": "new",
-      "behavior": "A sharp star surrounds an expanding ring and scattered chips."
+      "behavior": "A sharp star surrounds an expanding ring and scattered chips.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 0.9
     },
     "impacts/ground-slam": {
       "effect": "ref-ground-slam",
       "match": "new",
-      "behavior": "A floor fault opens into traveling waves and rising grit."
+      "behavior": "A floor fault opens into traveling waves and rising grit.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 3.2
     },
     "impacts/heavy-landing": {
       "effect": "heavy-landing",
       "match": "new",
-      "behavior": "Two delayed rings of dust mark a heavy landing."
+      "behavior": "Two delayed rings of dust mark a heavy landing.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 1.6
     },
     "impacts/hit-flash": {
       "effect": "hit-flash",
       "match": "new",
-      "behavior": "A bright broken frame and several diagonal lines mark a fast hit."
+      "behavior": "A bright broken frame and several diagonal lines mark a fast hit.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 0.5
     },
     "impacts/hit-spark": {
       "effect": "hit-spark",
       "match": "new",
-      "behavior": "An uneven cross lights a small spray of sparks."
+      "behavior": "An uneven cross lights a small spray of sparks.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 0.5
     },
     "impacts/impact-frame": {
       "effect": "impact-frame",
       "match": "new",
-      "behavior": "High-contrast rays reverse for two beats and pull away."
+      "behavior": "High-contrast rays reverse for two beats and pull away.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 0.3
     },
     "impacts/parry": {
       "effect": "parry",
       "match": "new",
-      "behavior": "Two crossing edges flare around one bright impact."
+      "behavior": "Two crossing edges flare around one bright impact.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 1
     },
     "impacts/ricochet": {
       "effect": "ricochet",
       "match": "new",
-      "behavior": "A descending tracer deflects from a glowing mark on the floor."
+      "behavior": "A descending tracer deflects from a glowing mark on the floor.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 1.1
     },
     "impacts/shield-block": {
       "effect": "shield-block",
       "match": "new",
-      "behavior": "A latticed shield catches a narrow incoming arc and throws sparks back."
+      "behavior": "A latticed shield catches a narrow incoming arc and throws sparks back.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 1.1
     },
     "lightning/ball-lightning": {
       "effect": "ball-lightning",
       "match": "new",
-      "behavior": "A wandering electric globe sheds short arcs around its edges."
+      "behavior": "A wandering electric globe sheds short arcs around its edges.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 4
     },
     "lightning/chain-lightning": {
       "effect": "combat-chain-lightning",
       "match": "existing",
-      "behavior": "A hand-driven arc branches and recontacts the target in three staggered phases."
+      "behavior": "A hand-driven arc branches and recontacts the target in three staggered phases.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 1.8
     },
     "lightning/charge-up": {
       "effect": "charge-up",
       "match": "new",
-      "behavior": "Thin arcs race inward toward a pulsing core that opens abruptly."
+      "behavior": "Thin arcs race inward toward a pulsing core that opens abruptly.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 2.7
     },
     "lightning/electrified": {
       "effect": "electrified",
       "match": "new",
-      "behavior": "Fast branching arcs crawl across the knight and discharge at the ground."
+      "behavior": "Fast branching arcs crawl across the knight and discharge at the ground.",
+      "loop": true,
+      "acting": true,
+      "referenceSeconds": 2
     },
     "lightning/lightning-strike": {
       "effect": "combat-lightning-strike",
       "match": "existing",
-      "behavior": "A sigil precedes a downward branched channel and expanding ground rings."
+      "behavior": "A sigil precedes a downward branched channel and expanding ground rings.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 3
     },
     "lightning/plasma-ball": {
       "effect": "plasma-ball",
       "match": "new",
-      "behavior": "Filaments jump between the core and the walls of a glass globe."
+      "behavior": "Filaments jump between the core and the walls of a glass globe.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 3
     },
     "lightning/spark-arc": {
       "effect": "spark-arc",
       "match": "new",
-      "behavior": "A rising arc spreads between a pair of tall conducting rods."
+      "behavior": "A rising arc spreads between a pair of tall conducting rods.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 2
     },
     "lightning/storm-cloud": {
       "effect": "storm-cloud",
       "match": "new",
-      "behavior": "Stippled billows flash through slanted rain and a brief forked stroke."
+      "behavior": "Stippled billows flash through slanted rain and a brief forked stroke.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 3
     },
     "lightning/tesla-coil": {
       "effect": "tesla-coil",
       "match": "new",
-      "behavior": "A steel torus sparks above the turns of a coiled stand."
+      "behavior": "A steel torus sparks above the turns of a coiled stand.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 2.4
     },
     "lightning/thunderclap": {
       "effect": "thunderclap",
-      "match": "existing",
-      "behavior": "A shock front expands from the caster and scatters grounded electric debris."
+      "match": "upgraded",
+      "behavior": "A shock front expands from the caster and scatters grounded electric debris.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 1.9
     },
     "lightning/zap-hit": {
       "effect": "zap-hit",
       "match": "new",
-      "behavior": "A short direct arc ignites a knot of branching filaments."
+      "behavior": "A short direct arc ignites a knot of branching filaments.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 0.9
     },
     "melee/claw-swipe": {
       "effect": "claw-swipe",
       "match": "new",
-      "behavior": "Three staggered claw arcs rake down and throw hot scraps."
+      "behavior": "Three staggered claw arcs rake down and throw hot scraps.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 0.9
     },
     "melee/dagger-flurry": {
       "effect": "dual-dagger-flurry",
       "match": "existing",
-      "behavior": "Alternating dagger grips drive three staggered cuts with distinct arcs and contacts."
+      "behavior": "Alternating dagger grips drive three staggered cuts with distinct arcs and contacts.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 0.95
     },
     "melee/double-slash": {
       "effect": "double-slash",
       "match": "existing",
-      "behavior": "Two opposing blade arcs cross on separate contact beats."
+      "behavior": "Two opposing blade arcs cross on separate contact beats.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 0.8
     },
     "melee/hammer-smash": {
       "effect": "hammer-smash",
       "match": "existing",
-      "behavior": "An overhand hammer drives a ground shockwave and heavy target displacement."
+      "behavior": "An overhand hammer drives a ground shockwave and heavy target displacement.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 2
     },
     "melee/heavy-cleave": {
       "effect": "heavy-cleave",
       "match": "existing",
-      "behavior": "A held high guard gives way to a weighted diagonal edge and strong recovery."
+      "behavior": "A held high guard gives way to a weighted diagonal edge and strong recovery.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 1.9
     },
     "melee/scythe-reap": {
       "effect": "scythe-sweep",
       "match": "existing",
-      "behavior": "The hooked blade sweeps a broad dark arc, leaving a sampled trail."
+      "behavior": "The hooked blade sweeps a broad dark arc, leaving a sampled trail.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 2.1
     },
     "melee/spear-sweep": {
       "effect": "spear-sweep",
       "match": "new",
-      "behavior": "A shallow polearm arc sweeps along the ground and scatters grit."
+      "behavior": "A shallow polearm arc sweeps along the ground and scatters grit.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 1.5
     },
     "melee/spin-slash": {
       "effect": "spinning-slash",
       "match": "existing",
-      "behavior": "A circular attack begins from an extreme back guard and sweeps a wide trail."
+      "behavior": "A circular attack begins from an extreme back guard and sweeps a wide trail.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 0.8
     },
     "melee/sword-slash": {
       "effect": "horizontal-slash",
       "match": "existing",
-      "behavior": "A quick shoulder-led sword cut leaves a swept steel edge and contact sparks."
+      "behavior": "A quick shoulder-led sword cut leaves a swept steel edge and contact sparks.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 0.75
     },
     "melee/thrust": {
       "effect": "lunge",
       "match": "existing",
-      "behavior": "A long straight thrust plants the front foot and hits along the point."
+      "behavior": "A long straight thrust plants the front foot and hits along the point.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 0.75
     },
     "melee/uppercut": {
       "effect": "uppercut",
       "match": "existing",
-      "behavior": "A crouched start drives a rising blade and impact at head height."
+      "behavior": "A crouched start drives a rising blade and impact at head height.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 0.85
     },
     "melee/whip-crack": {
       "effect": "whip-crack",
       "match": "new",
-      "behavior": "A loop travels down a flexible tip and snaps into a small flare."
+      "behavior": "A loop travels down a flexible tip and snaps into a small flare.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 0.85
     },
     "moves/arrow-shot": {
       "effect": "arrow-shot",
       "match": "new",
-      "behavior": "A single arrow releases from a fully drawn bow, lands and trails short sparks."
+      "behavior": "A single arrow releases from a fully drawn bow, lands and trails short sparks.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 1.9
     },
     "moves/dash-strike": {
       "effect": "dash-strike",
       "match": "existing",
-      "behavior": "A planted dash closes distance, strikes, stops and returns to guard."
+      "behavior": "A planted dash closes distance, strikes, stops and returns to guard.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 2.3
     },
     "moves/earth-stomp": {
       "effect": "earth-stomp",
       "match": "new",
-      "behavior": "A high knee drives into the floor, sending a fault and a wide stone ridge into the target."
+      "behavior": "A high knee drives into the floor, sending a fault and a wide stone ridge into the target.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 3.46
     },
     "moves/fireball-throw": {
       "effect": "fireball",
       "match": "existing",
-      "behavior": "A coal charges in the knight's hand before the throw, target collision and burning debris."
+      "behavior": "A coal charges in the knight's hand before the throw, target collision and burning debris.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 6.81
     },
     "moves/ground-pound": {
       "effect": "ground-pound",
       "match": "new",
-      "behavior": "An unarmed jump folds into a two-handed ground strike followed by a rolling fault."
+      "behavior": "An unarmed jump folds into a two-handed ground strike followed by a rolling fault.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 3.82
     },
     "moves/holy-smite": {
       "effect": "divine-smite",
       "match": "existing",
-      "behavior": "The fully acted descent aligns a floor seal, vertical beam, impact crown and recoil."
+      "behavior": "The fully acted descent aligns a floor seal, vertical beam, impact crown and recoil.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 2.8
     },
     "moves/ice-lance-throw": {
       "effect": "frost-javelin",
       "match": "existing",
-      "behavior": "A raised javelin materializes, travels from the throwing socket and shatters at the target."
+      "behavior": "A raised javelin materializes, travels from the throwing socket and shatters at the target.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 4.34
     },
     "moves/lightning-call": {
       "effect": "thunder-execution-vfx",
       "match": "existing",
-      "behavior": "The raised knight channels a ground strike with successive arcs and target reaction."
+      "behavior": "The raised knight channels a ground strike with successive arcs and target reaction.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 3
     },
     "moves/meteor-call": {
       "effect": "meteor-strike",
       "match": "existing",
-      "behavior": "The casting track marks the ground, drops a meteor and ends in a burning field."
+      "behavior": "The casting track marks the ground, drops a meteor and ends in a burning field.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 6.43
     },
     "moves/pistol-shots": {
       "effect": "pistol-shots",
       "match": "new",
-      "behavior": "Three short recoil beats launch pulses across the stage and pop at the target."
+      "behavior": "Three short recoil beats launch pulses across the stage and pop at the target.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 2.6
     },
     "moves/rocket-launcher": {
       "effect": "rocket-launcher",
       "match": "new",
-      "behavior": "The knight kneels around a heavy launcher before recoil and a long glowing flight."
+      "behavior": "The knight kneels around a heavy launcher before recoil and a long glowing flight.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 6.56
     },
     "moves/sword-combo": {
       "effect": "sword-combo",
       "match": "existing",
-      "behavior": "A three-contact sword sequence combines advance, wound-up cuts and final recovery."
+      "behavior": "A three-contact sword sequence combines advance, wound-up cuts and final recovery.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 2.975
     },
     "nature/acid-splash": {
       "effect": "acid-splash",
       "match": "existing",
-      "behavior": "A traveling acid glob splashes into a temporary ground stain and rising bubbles."
+      "behavior": "A traveling acid glob splashes into a temporary ground stain and rising bubbles.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 2.8
     },
     "nature/boulder": {
       "effect": "rock-throw",
       "match": "existing",
-      "behavior": "A tumbling stone banks across the stage and breaks into gravel and dust."
+      "behavior": "A tumbling stone banks across the stage and breaks into gravel and dust.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 2.3
     },
     "nature/earth-spike": {
       "effect": "earth-spike",
       "match": "existing",
-      "behavior": "A broad central spike pierces a ring of fractured gravel from the ground."
+      "behavior": "A broad central spike pierces a ring of fractured gravel from the ground.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 3.4
     },
     "nature/healing-bloom": {
       "effect": "healing-bloom",
       "match": "new",
-      "behavior": "Branching vines open into bright blooms above a narrow ring."
+      "behavior": "Branching vines open into bright blooms above a narrow ring.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 3.3
     },
     "nature/leaf-storm": {
       "effect": "leaf-storm",
       "match": "new",
-      "behavior": "Flipped leaves travel through a tilted funnel of pale wind."
+      "behavior": "Flipped leaves travel through a tilted funnel of pale wind.",
+      "loop": true,
+      "acting": true,
+      "referenceSeconds": 2.4
     },
     "nature/poison-cloud": {
       "effect": "ref-poison-cloud",
       "match": "new",
-      "behavior": "Green gas travels in two low, overlapping layers of bubbling vapor."
+      "behavior": "Green gas travels in two low, overlapping layers of bubbling vapor.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 4
     },
     "nature/quake": {
       "effect": "combat-earthquake",
       "match": "existing",
-      "behavior": "Three timed fault pulses lift slabs and send seismic rings along the floor."
+      "behavior": "Three timed fault pulses lift slabs and send seismic rings along the floor.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 3.1
     },
     "nature/root-snare": {
       "effect": "root-snare",
-      "match": "existing",
-      "behavior": "Crooked roots rise, constrict a target and break into fragments."
+      "match": "upgraded",
+      "behavior": "Crooked roots rise, constrict a target and break into fragments.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 2.7
     },
     "nature/spore-burst": {
       "effect": "spore-burst",
       "match": "new",
-      "behavior": "Glowing caps press out glowing grains into rising vapor."
+      "behavior": "Glowing caps press out glowing grains into rising vapor.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 3.2
     },
     "nature/thorns": {
       "effect": "thorn-eruption",
       "match": "existing",
-      "behavior": "Hooked shoots of staggered height split the soil and shed debris."
+      "behavior": "Hooked shoots of staggered height split the soil and shed debris.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 2.4
     },
     "nature/tornado": {
-      "effect": "storm-vortex",
-      "match": "existing",
-      "behavior": "Rotating wind bands pull debris into an electrified funnel with a broken crown."
+      "effect": "thunder-funnel",
+      "match": "new",
+      "behavior": "A looping debris funnel with short discharges at its crown and a dust skirt.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 2
     },
     "nature/toxic-puddle": {
       "effect": "toxic-puddle",
       "match": "new",
-      "behavior": "Small bubbles expand on a black pool with a green edge."
+      "behavior": "Small bubbles expand on a black pool with a green edge.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 4
     },
     "nature/vine-whip": {
       "effect": "vine-whip",
       "match": "new",
-      "behavior": "A thorny curve lashes sideways and breaks into a spray."
+      "behavior": "A thorny curve lashes sideways and breaks into a spray.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 1.4
     },
     "pickups/chest-open": {
       "effect": "chest-open",
       "match": "new",
-      "behavior": "A banded chest opens and releases a curved row of coins."
+      "behavior": "A banded chest opens and releases a curved row of coins.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 4.6
     },
     "pickups/coin-spin": {
       "effect": "coin-spin",
       "match": "new",
-      "behavior": "A gold coin spins between a narrow edge and a broad face."
+      "behavior": "A gold coin spins between a narrow edge and a broad face.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 1.6
     },
     "pickups/collect-burst": {
       "effect": "collect-burst",
       "match": "new",
-      "behavior": "Light and ribbon fragments escape from a collected pickup."
+      "behavior": "Light and ribbon fragments escape from a collected pickup.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 1.35
     },
     "pickups/crystal-shard": {
       "effect": "crystal-shard",
       "match": "new",
-      "behavior": "A tall hovering shard turns across angular highlights."
+      "behavior": "A tall hovering shard turns across angular highlights.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 3.2
     },
     "pickups/gem-spin": {
       "effect": "gem-spin",
       "match": "new",
-      "behavior": "A cut jewel spins against a small shifting glint."
+      "behavior": "A cut jewel spins against a small shifting glint.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 2.4
     },
     "pickups/heart-pickup": {
       "effect": "heart-pickup",
       "match": "new",
-      "behavior": "A floating heart swells and lands above a narrow ring."
+      "behavior": "A floating heart swells and lands above a narrow ring.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 1.2
     },
     "pickups/key-glint": {
       "effect": "key-glint",
       "match": "new",
-      "behavior": "A small key catches light passing along its bit."
+      "behavior": "A small key catches light passing along its bit.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 2
     },
     "pickups/loot-beam": {
       "effect": "loot-beam",
       "match": "new",
-      "behavior": "A thin beacon rises above a faceted collectible."
+      "behavior": "A thin beacon rises above a faceted collectible.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 2.4
     },
     "pickups/potion": {
       "effect": "potion",
       "match": "new",
-      "behavior": "A glass bottle bobs while bubbles rise through its contents."
+      "behavior": "A glass bottle bobs while bubbles rise through its contents.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 2.4
     },
     "pickups/power-star": {
       "effect": "power-star",
       "match": "new",
-      "behavior": "A rotating star throws a thin ring beneath its orbit."
+      "behavior": "A rotating star throws a thin ring beneath its orbit.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 1.6
     },
     "pickups/xp-orb": {
       "effect": "xp-orb",
       "match": "new",
-      "behavior": "An experience mote hangs inside a ring of small orbiting stars."
+      "behavior": "An experience mote hangs inside a ring of small orbiting stars.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 1.8
     },
     "projectiles/arrow": {
       "effect": "arrow",
       "match": "new",
-      "behavior": "A broadhead and fletching cut through short passing air streaks."
+      "behavior": "A broadhead and fletching cut through short passing air streaks.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 0.6
     },
     "projectiles/bullet-tracer": {
       "effect": "bullet-tracer",
       "match": "new",
-      "behavior": "A long bright slug leads a narrow collapsing tail."
+      "behavior": "A long bright slug leads a narrow collapsing tail.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 0.6
     },
     "projectiles/cannonball": {
       "effect": "cannonball",
       "match": "new",
-      "behavior": "A heavy shot rises away from a low cannon through a cloud of muzzle smoke."
+      "behavior": "A heavy shot rises away from a low cannon through a cloud of muzzle smoke.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 3.8
     },
     "projectiles/energy-disc": {
       "effect": "energy-disc",
       "match": "new",
-      "behavior": "A hollow bladed disk rotates around a pale hub."
+      "behavior": "A hollow bladed disk rotates around a pale hub.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 0.5
     },
     "projectiles/flare": {
       "effect": "flare",
       "match": "new",
-      "behavior": "An ascending signal hangs in its own reddish smoke."
+      "behavior": "An ascending signal hangs in its own reddish smoke.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 5
     },
     "projectiles/homing-missile": {
       "effect": "homing-missile",
       "match": "new",
-      "behavior": "A finned missile curves upward, banks and dives into a fiery burst."
+      "behavior": "A finned missile curves upward, banks and dives into a fiery burst.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 3.8
     },
     "projectiles/laser-bolt": {
       "effect": "laser-bolt",
       "match": "new",
-      "behavior": "A white-hot bolt rides a thin tapering magenta beam."
+      "behavior": "A white-hot bolt rides a thin tapering magenta beam.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 0.5
     },
     "projectiles/magic-missile": {
       "effect": "magic-missile",
       "match": "existing",
-      "behavior": "Bright curving missiles carry twisting trails across the stage."
+      "behavior": "Bright curving missiles carry twisting trails across the stage.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 1.9
     },
     "projectiles/muzzle-pistol": {
       "effect": "muzzle-pistol",
       "match": "new",
-      "behavior": "A compact point flash throws a few hot streaks and a tumbling brass fleck."
+      "behavior": "A compact point flash throws a few hot streaks and a tumbling brass fleck.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 1.8
     },
     "projectiles/muzzle-shotgun": {
       "effect": "muzzle-shotgun",
       "match": "new",
-      "behavior": "A short muzzle event fans pellet streaks across a broad region."
+      "behavior": "A short muzzle event fans pellet streaks across a broad region.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 3.2
     },
     "projectiles/muzzle-smg": {
       "effect": "muzzle-smg",
       "match": "new",
-      "behavior": "Repeated miniature flashes leave a rolling stack of smoke wisps."
+      "behavior": "Repeated miniature flashes leave a rolling stack of smoke wisps.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 1
     },
     "projectiles/plasma-shot": {
       "effect": "plasma-shot",
       "match": "new",
-      "behavior": "A glob of energy leads flickering branches along its tail."
+      "behavior": "A glob of energy leads flickering branches along its tail.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 0.8
     },
     "projectiles/rocket": {
       "effect": "rocket",
       "match": "new",
-      "behavior": "A pointed steel rocket throws alternating rings of lit exhaust."
+      "behavior": "A pointed steel rocket throws alternating rings of lit exhaust.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 1.2
     },
     "scifi/emp-blast": {
       "effect": "emp-blast",
       "match": "new",
-      "behavior": "A ground charge opens a broad scanline bubble and sheds two shock fronts."
+      "behavior": "A ground charge opens a broad scanline bubble and sheds two shock fronts.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 3.2
     },
     "scifi/energy-core": {
       "effect": "energy-core",
       "match": "new",
-      "behavior": "An electric core hangs inside a rotating mechanical cage."
+      "behavior": "An electric core hangs inside a rotating mechanical cage.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 2.4
     },
     "scifi/force-field": {
       "effect": "force-field",
       "match": "new",
-      "behavior": "A translucent dome catches short incoming tracer streaks."
+      "behavior": "A translucent dome catches short incoming tracer streaks.",
+      "loop": true,
+      "acting": true,
+      "referenceSeconds": 2.4
     },
     "scifi/glitch": {
       "effect": "glitch",
       "match": "new",
-      "behavior": "A segmented silhouette briefly tears apart into shifted scan rows."
+      "behavior": "A segmented silhouette briefly tears apart into shifted scan rows.",
+      "loop": true,
+      "acting": true,
+      "referenceSeconds": 2.4
     },
     "scifi/hologram": {
       "effect": "hologram",
       "match": "new",
-      "behavior": "A wireframe rotates in a projection cone on a small platform."
+      "behavior": "A wireframe rotates in a projection cone on a small platform.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 4
     },
     "scifi/jetpack": {
       "effect": "jetpack",
       "match": "new",
-      "behavior": "Two small mechanical jets emit exhaust and pale shock diamonds."
+      "behavior": "Two small mechanical jets emit exhaust and pale shock diamonds.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 2
     },
     "scifi/laser-grid": {
       "effect": "laser-grid",
       "match": "new",
-      "behavior": "Beams scissor between two powered posts."
+      "behavior": "Beams scissor between two powered posts.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 3
     },
     "scifi/scanner": {
       "effect": "scanner",
       "match": "new",
-      "behavior": "A scan bar travels through a rotating wire form and fills a tiny display."
+      "behavior": "A scan bar travels through a rotating wire form and fills a tiny display.",
+      "loop": true,
+      "acting": true,
+      "referenceSeconds": 3.2
     },
     "scifi/teleporter-pad": {
       "effect": "teleporter-pad",
       "match": "new",
-      "behavior": "Thin rings ascend from a powered projection pad."
+      "behavior": "Thin rings ascend from a powered projection pad.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 2.4
     },
     "scifi/tractor-beam": {
       "effect": "tractor-beam",
       "match": "new",
-      "behavior": "Floating fragments spiral up toward a hovering mechanical lens."
+      "behavior": "Floating fragments spiral up toward a hovering mechanical lens.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 3
     },
     "scifi/warp-in": {
       "effect": "warp-in",
       "match": "new",
-      "behavior": "A bright column assembles a small rotating wire form."
+      "behavior": "A bright column assembles a small rotating wire form.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 3
     },
     "scifi/warp-out": {
       "effect": "warp-out",
       "match": "new",
-      "behavior": "A turning projection thins into a seam before it disappears."
+      "behavior": "A turning projection thins into a seam before it disappears.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 2.6
     },
     "shadow/black-hole": {
       "effect": "black-hole",
       "match": "existing",
-      "behavior": "Matter arcs across a tilted accretion disk and disappears into the event horizon."
+      "behavior": "Matter arcs across a tilted accretion disk and disappears into the event horizon.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 4
     },
     "shadow/curse": {
       "effect": "curse",
       "match": "existing",
-      "behavior": "Closing shadow marks and tendrils pulse around the victim before dissipating."
+      "behavior": "Closing shadow marks and tendrils pulse around the victim before dissipating.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 3.4
     },
     "shadow/dark-explosion": {
       "effect": "dark-explosion",
       "match": "existing",
-      "behavior": "An astral center collapses before scattering dark streams and debris."
+      "behavior": "An astral center collapses before scattering dark streams and debris.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 3.8
     },
     "shadow/eclipse": {
       "effect": "ref-eclipse",
       "match": "new",
-      "behavior": "An unbroken dark disk turns within a pearly fringe of long, thin rays."
+      "behavior": "An unbroken dark disk turns within a pearly fringe of long, thin rays.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 4
     },
     "shadow/grasping-hands": {
       "effect": "grasp-of-dusk",
       "match": "existing",
-      "behavior": "Articulated spectral fingers rise and curl before the hand recedes into smoke."
+      "behavior": "Articulated spectral fingers rise and curl before the hand recedes into smoke.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 3.1
     },
     "shadow/hex-sigil": {
       "effect": "hex-sigil",
       "match": "new",
-      "behavior": "A glyph traces itself across a wheel before flaring."
+      "behavior": "A glyph traces itself across a wheel before flaring.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 4.2
     },
     "shadow/life-steal": {
       "effect": "soul-tether",
       "match": "existing",
-      "behavior": "A tether extracts spectral fragments from the target and feeds them back to the caster."
+      "behavior": "A tether extracts spectral fragments from the target and feeds them back to the caster.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 2.2
     },
     "shadow/necro-skulls": {
       "effect": "necro-skulls",
       "match": "new",
-      "behavior": "Tiny skulls circle an inverted flame in depth."
+      "behavior": "Tiny skulls circle an inverted flame in depth.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 3
     },
     "shadow/shadow-flames": {
       "effect": "shadow-flames",
       "match": "new",
-      "behavior": "Three uneven tongues enclose a dark heart."
+      "behavior": "Three uneven tongues enclose a dark heart.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 2.4
     },
     "shadow/shadow-tendrils": {
       "effect": "shadow-tendrils",
       "match": "new",
-      "behavior": "Hooked black tendrils lash up from a shallow pool."
+      "behavior": "Hooked black tendrils lash up from a shallow pool.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 3.2
     },
     "shadow/soul-drain": {
       "effect": "ref-soul-drain",
       "match": "new",
-      "behavior": "Wisps curve into a faceted vessel that flashes as the orbit closes."
+      "behavior": "Wisps curve into a faceted vessel that flashes as the orbit closes.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 3.2
     },
     "shadow/void-orb": {
       "effect": "void-orb",
       "match": "new",
-      "behavior": "A dark orb sits inside spiraling filaments and a pale rim."
+      "behavior": "A dark orb sits inside spiraling filaments and a pale rim.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 3.2
     },
     "spawn/coin-drop": {
       "effect": "coin-drop",
       "match": "new",
-      "behavior": "Gold coins arc up through smoke and settle on the ground."
+      "behavior": "Gold coins arc up through smoke and settle on the ground.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 3
     },
     "spawn/disintegrate": {
       "effect": "disintegrate",
       "match": "new",
-      "behavior": "A bright seam peels the knight away from the helmet down."
+      "behavior": "A bright seam peels the knight away from the helmet down.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 3.4
     },
     "spawn/dissolve-burn": {
       "effect": "dissolve-burn",
       "match": "new",
-      "behavior": "A rising ember seam leaves dark sparks where armor disappears."
+      "behavior": "A rising ember seam leaves dark sparks where armor disappears.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 3.6
     },
     "spawn/egg-hatch": {
       "effect": "egg-hatch",
       "match": "new",
-      "behavior": "A speckled shell opens as warm light spills between two halves."
+      "behavior": "A speckled shell opens as warm light spills between two halves.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 3.1
     },
     "spawn/poof": {
       "effect": "poof",
       "match": "new",
-      "behavior": "A soft ring of puffs expands into a small white pop."
+      "behavior": "A soft ring of puffs expands into a small white pop.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 1.6
     },
     "spawn/respawn-beam": {
       "effect": "respawn-beam",
       "match": "new",
-      "behavior": "A scan bar rebuilds the knight from the feet up within light."
+      "behavior": "A scan bar rebuilds the knight from the feet up within light.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 2.5
     },
     "spawn/shatter-death": {
       "effect": "shatter-death",
       "match": "new",
-      "behavior": "A frozen silhouette breaks under a radial cloud of fragments."
+      "behavior": "A frozen silhouette breaks under a radial cloud of fragments.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 3.3
     },
     "spawn/soul-rise": {
       "effect": "soul-rise",
       "match": "new",
-      "behavior": "A pale double lifts out of the fading knight."
+      "behavior": "A pale double lifts out of the fading knight.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 3.2
     },
     "spawn/spawn-portal": {
       "effect": "spawn-portal",
       "match": "new",
-      "behavior": "A low ring frames a brief purple doorway and surrounding vapor."
+      "behavior": "A low ring frames a brief purple doorway and surrounding vapor.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 3.8
     },
     "spawn/summon-rise": {
       "effect": "summon-rise",
       "match": "new",
-      "behavior": "A figure rises above a fault as sparks and dust roll around it."
+      "behavior": "A figure rises above a fault as sparks and dust roll around it.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 4.6
     },
     "status/bleeding": {
       "effect": "bleeding",
       "match": "new",
-      "behavior": "Red droplets burst away from the torso and settle in a low stain."
+      "behavior": "Red droplets burst away from the torso and settle in a low stain.",
+      "loop": true,
+      "acting": true,
+      "referenceSeconds": 2.4
     },
     "status/burning": {
       "effect": "burning",
       "match": "new",
-      "behavior": "Hot tongues climb over scorched armor and shed embers."
+      "behavior": "Hot tongues climb over scorched armor and shed embers.",
+      "loop": true,
+      "acting": true,
+      "referenceSeconds": 1.2
     },
     "status/charmed": {
       "effect": "charmed",
       "match": "new",
-      "behavior": "Pink hearts rise in curved paths around the helmet."
+      "behavior": "Pink hearts rise in curved paths around the helmet.",
+      "loop": true,
+      "acting": true,
+      "referenceSeconds": 2.4
     },
     "status/confused": {
       "effect": "confused",
       "match": "new",
-      "behavior": "Punctuation circles a wavering knight."
+      "behavior": "Punctuation circles a wavering knight.",
+      "loop": true,
+      "acting": true,
+      "referenceSeconds": 2.4
     },
     "status/cursed": {
       "effect": "cursed",
       "match": "new",
-      "behavior": "A runic pool and a jagged split darken the armor."
+      "behavior": "A runic pool and a jagged split darken the armor.",
+      "loop": true,
+      "acting": true,
+      "referenceSeconds": 2.4
     },
     "status/frozen": {
       "effect": "frozen",
       "match": "new",
-      "behavior": "A translucent cage cools the armor and sprouts low crystalline teeth."
+      "behavior": "A translucent cage cools the armor and sprouts low crystalline teeth.",
+      "loop": true,
+      "acting": true,
+      "referenceSeconds": 2
     },
     "status/haste": {
       "effect": "haste",
       "match": "new",
-      "behavior": "Pale afterimages and long streaks follow the moving knight."
+      "behavior": "Pale afterimages and long streaks follow the moving knight.",
+      "loop": true,
+      "acting": true,
+      "referenceSeconds": 1.2
     },
     "status/petrified": {
       "effect": "petrified",
       "match": "new",
-      "behavior": "Patches of armor take on a granular stone ramp as spikes rise."
+      "behavior": "Patches of armor take on a granular stone ramp as spikes rise.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 3.8
     },
     "status/poisoned": {
       "effect": "poisoned",
       "match": "new",
-      "behavior": "Toxic steam rolls off discolored armor and gathers at the feet."
+      "behavior": "Toxic steam rolls off discolored armor and gathers at the feet.",
+      "loop": true,
+      "acting": true,
+      "referenceSeconds": 1.6
     },
     "status/rage": {
       "effect": "rage",
       "match": "new",
-      "behavior": "A pulsing silhouette flares red between two pillars of fire."
+      "behavior": "A pulsing silhouette flares red between two pillars of fire.",
+      "loop": true,
+      "acting": true,
+      "referenceSeconds": 1.2
     },
     "status/sleep": {
       "effect": "sleep",
       "match": "new",
-      "behavior": "Soft blue letters drift away from a lowered helmet."
+      "behavior": "Soft blue letters drift away from a lowered helmet.",
+      "loop": true,
+      "acting": true,
+      "referenceSeconds": 2.4
     },
     "status/slowed": {
       "effect": "slowed",
       "match": "new",
-      "behavior": "A segmented clock surrounds the knight and sweeps one long arm."
+      "behavior": "A segmented clock surrounds the knight and sweeps one long arm.",
+      "loop": true,
+      "acting": true,
+      "referenceSeconds": 2.4
     },
     "status/stunned": {
       "effect": "stunned",
       "match": "new",
-      "behavior": "A garland of small gold stars circles the visor."
+      "behavior": "A garland of small gold stars circles the visor.",
+      "loop": true,
+      "acting": true,
+      "referenceSeconds": 2
     },
     "transitions/blinds": {
       "effect": "blinds",
       "match": "new",
-      "behavior": "Thin horizontal bars close in staggered rows."
+      "behavior": "Thin horizontal bars close in staggered rows.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 2
     },
     "transitions/burn-away": {
       "effect": "burn-away",
       "match": "new",
-      "behavior": "An irregular ember seam sweeps through the field of pixels."
+      "behavior": "An irregular ember seam sweeps through the field of pixels.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 3
     },
     "transitions/crt-off": {
       "effect": "crt-off",
       "match": "new",
-      "behavior": "Scanlines compress into one bright horizontal line and shut down."
+      "behavior": "Scanlines compress into one bright horizontal line and shut down.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 2
     },
     "transitions/diamond-wipe": {
       "effect": "diamond-wipe",
       "match": "new",
-      "behavior": "A stepped diamond grows outward from the center."
+      "behavior": "A stepped diamond grows outward from the center.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 2
     },
     "transitions/glitch-wipe": {
       "effect": "glitch-wipe",
       "match": "new",
-      "behavior": "Horizontal blocks break at different rates as a sharp edge advances."
+      "behavior": "Horizontal blocks break at different rates as a sharp edge advances.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 1.8
     },
     "transitions/iris": {
       "effect": "iris",
       "match": "new",
-      "behavior": "An oval aperture closes in around the remaining picture."
+      "behavior": "An oval aperture closes in around the remaining picture.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 2.2
     },
     "transitions/pixel-dissolve": {
       "effect": "pixel-dissolve",
       "match": "new",
-      "behavior": "A seeded mosaic gradually fills the frame with coarse squares."
+      "behavior": "A seeded mosaic gradually fills the frame with coarse squares.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 2.2
     },
     "transitions/shatter-wipe": {
       "effect": "shatter-wipe",
       "match": "new",
-      "behavior": "Polygon fragments separate from the panel, tumble and fall."
+      "behavior": "Polygon fragments separate from the panel, tumble and fall.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 2.8
     },
     "transitions/slash-wipe": {
       "effect": "slash-wipe",
       "match": "new",
-      "behavior": "A thin diagonal cut reveals a solid field behind it."
+      "behavior": "A thin diagonal cut reveals a solid field behind it.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 1.7
     },
     "transitions/star-iris": {
       "effect": "star-iris",
       "match": "new",
-      "behavior": "The picture closes toward a five-point aperture."
+      "behavior": "The picture closes toward a five-point aperture.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 2.2
     },
     "ui/achievement": {
       "effect": "achievement",
       "match": "new",
-      "behavior": "A reward banner lands with a gold badge and falling confetti."
+      "behavior": "A reward banner lands with a gold badge and falling confetti.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 2.4
     },
     "ui/coin-collect": {
       "effect": "coin-collect",
       "match": "new",
-      "behavior": "Spinning coins follow a rising arc past a reward number."
+      "behavior": "Spinning coins follow a rising arc past a reward number.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 2.45
     },
     "ui/combo-counter": {
       "effect": "combo-counter",
       "match": "new",
-      "behavior": "A stacked strike count changes and briefly flares on each increase."
+      "behavior": "A stacked strike count changes and briefly flares on each increase.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 1.45
     },
     "ui/confetti": {
       "effect": "confetti",
       "match": "new",
-      "behavior": "Tiny ribbons arc up, turn and drift out."
+      "behavior": "Tiny ribbons arc up, turn and drift out.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 3.4
     },
     "ui/countdown": {
       "effect": "countdown",
       "match": "new",
-      "behavior": "Large numerals tick down while the segments of a ring drain."
+      "behavior": "Large numerals tick down while the segments of a ring drain.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 3.1
     },
     "ui/crit-number": {
       "effect": "crit-number",
       "match": "new",
-      "behavior": "A high damage number kicks upward through a bright starburst."
+      "behavior": "A high damage number kicks upward through a bright starburst.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 1.5
     },
     "ui/damage-number": {
       "effect": "damage-number",
       "match": "new",
-      "behavior": "A small damage number rises with directional scratch lines."
+      "behavior": "A small damage number rises with directional scratch lines.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 1.05
     },
     "ui/exclamation": {
       "effect": "exclamation",
       "match": "new",
-      "behavior": "A triangular alert springs up over a glint."
+      "behavior": "A triangular alert springs up over a glint.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 1.4
     },
     "ui/health-bar-hit": {
       "effect": "health-bar-hit",
       "match": "new",
-      "behavior": "A segmented meter loses a large portion of its fill and leaves delayed chip damage."
+      "behavior": "A segmented meter loses a large portion of its fill and leaves delayed chip damage.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 2
     },
     "ui/heart-lost": {
       "effect": "heart-lost",
       "match": "new",
-      "behavior": "Three hearts briefly line up as the last breaks away."
+      "behavior": "Three hearts briefly line up as the last breaks away.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 1.5
     },
     "ui/level-up": {
       "effect": "level-up",
       "match": "new",
-      "behavior": "A rising label crosses a floor glyph and rays of light."
+      "behavior": "A rising label crosses a floor glyph and rays of light.",
+      "loop": false,
+      "acting": true,
+      "referenceSeconds": 3.2
     },
     "ui/quest-complete": {
       "effect": "quest-complete",
       "match": "new",
-      "behavior": "A short quest badge slides in and lights its check mark."
+      "behavior": "A short quest badge slides in and lights its check mark.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 2.6
     },
     "water/bubbles": {
       "effect": "bubbles",
       "match": "new",
-      "behavior": "Glass bubbles rise from the floor and widen as they break the surface."
+      "behavior": "Glass bubbles rise from the floor and widen as they break the surface.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 4
     },
     "water/drip": {
       "effect": "drip",
       "match": "new",
-      "behavior": "A bead grows beneath stone, drops, and leaves a low ring."
+      "behavior": "A bead grows beneath stone, drops, and leaves a low ring.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 1.6
     },
     "water/fountain": {
       "effect": "fountain",
       "match": "new",
-      "behavior": "Curved jets spread from a metal spout into a dark basin."
+      "behavior": "Curved jets spread from a metal spout into a dark basin.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 2
     },
     "water/geyser": {
       "effect": "geyser",
       "match": "existing",
-      "behavior": "A low pool bubbles before staggered water jets and falling spray."
+      "behavior": "A low pool bubbles before staggered water jets and falling spray.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 5
     },
     "water/rain-splash": {
       "effect": "rain-splash",
       "match": "new",
-      "behavior": "Drops fall into a shared pool and throw overlapping rings."
+      "behavior": "Drops fall into a shared pool and throw overlapping rings.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 2.4
     },
     "water/ripples": {
       "effect": "ripples",
       "match": "new",
-      "behavior": "Several low ripple fronts overlap above the still pool."
+      "behavior": "Several low ripple fronts overlap above the still pool.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 2
     },
     "water/splash": {
       "effect": "splash",
       "match": "new",
-      "behavior": "A vertical crown opens from a landing point and breaks into spray."
+      "behavior": "A vertical crown opens from a landing point and breaks into spray.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 2.5
     },
     "water/water-jet": {
       "effect": "water-jet",
       "match": "new",
-      "behavior": "A tapered water jet crosses the stage and drops into a small ring."
+      "behavior": "A tapered water jet crosses the stage and drops into a small ring.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 1
     },
     "water/water-orb": {
       "effect": "water-orb",
       "match": "new",
-      "behavior": "A floating water sphere sheds small drops into a shallow pool."
+      "behavior": "A floating water sphere sheds small drops into a shallow pool.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 3
     },
     "water/waterfall": {
       "effect": "waterfall",
       "match": "new",
-      "behavior": "Moving water bands fall through a rock face into foaming spray."
+      "behavior": "Moving water bands fall through a rock face into foaming spray.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 2
     },
     "water/wave-crash": {
       "effect": "wave-crash",
       "match": "new",
-      "behavior": "A broad breaking lip curls over a dark face and throws spray."
+      "behavior": "A broad breaking lip curls over a dark face and throws spray.",
+      "loop": false,
+      "acting": false,
+      "referenceSeconds": 3.2
     },
     "water/whirlpool": {
       "effect": "ref-whirlpool",
       "match": "new",
-      "behavior": "Several spiraling foam arms curl into a dark water eye."
+      "behavior": "Several spiraling foam arms curl into a dark water eye.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 3
     },
     "weather/aurora": {
       "effect": "aurora",
       "match": "new",
-      "behavior": "Three pleated ribbons of light wind across a starfield."
+      "behavior": "Three pleated ribbons of light wind across a starfield.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 12
     },
     "weather/blizzard": {
       "effect": "ref-blizzard",
       "match": "new",
-      "behavior": "Fast slanted icy streaks race over a bank of low gray fog."
+      "behavior": "Fast slanted icy streaks race over a bank of low gray fog.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 8
     },
     "weather/cherry-blossoms": {
       "effect": "cherry-blossoms",
       "match": "new",
-      "behavior": "Small pink petals turn as they drift across the scene."
+      "behavior": "Small pink petals turn as they drift across the scene.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 10
     },
     "weather/clouds": {
       "effect": "clouds",
       "match": "new",
-      "behavior": "Stippled overlapping cloud banks move on a slow continuous loop."
+      "behavior": "Stippled overlapping cloud banks move on a slow continuous loop.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 12
     },
     "weather/falling-leaves": {
       "effect": "falling-leaves",
       "match": "new",
-      "behavior": "Leaves turn edge-on as the wind sends them diagonally downward."
+      "behavior": "Leaves turn edge-on as the wind sends them diagonally downward.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 10
     },
     "weather/fireflies": {
       "effect": "fireflies",
       "match": "new",
-      "behavior": "Distant pinpricks brighten and dim while their paths overlap."
+      "behavior": "Distant pinpricks brighten and dim while their paths overlap.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 12
     },
     "weather/fog": {
       "effect": "fog",
       "match": "new",
-      "behavior": "Opposing layers of mist move close to the floor."
+      "behavior": "Opposing layers of mist move close to the floor.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 12
     },
     "weather/god-rays": {
       "effect": "god-rays",
       "match": "new",
-      "behavior": "Thin columns of warm light shift over illuminated dust."
+      "behavior": "Thin columns of warm light shift over illuminated dust.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 10
     },
     "weather/rain": {
       "effect": "rain",
       "match": "new",
-      "behavior": "Long drops lean in the wind and leave small rings beneath them."
+      "behavior": "Long drops lean in the wind and leave small rings beneath them.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 8
     },
     "weather/shooting-stars": {
       "effect": "shooting-stars",
       "match": "new",
-      "behavior": "Transient diagonal streaks cross a dimly twinkling sky."
+      "behavior": "Transient diagonal streaks cross a dimly twinkling sky.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 10
     },
     "weather/snow": {
       "effect": "snow",
       "match": "new",
-      "behavior": "Wide flakes fall slower than the small background flecks."
+      "behavior": "Wide flakes fall slower than the small background flecks.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 12
     },
     "weather/storm": {
       "effect": "storm",
       "match": "new",
-      "behavior": "A low cloud bank breaks into rain and brief forked strikes."
+      "behavior": "A low cloud bank breaks into rain and brief forked strikes.",
+      "loop": true,
+      "acting": false,
+      "referenceSeconds": 10
     }
   }
 }

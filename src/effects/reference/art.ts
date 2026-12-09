@@ -5,6 +5,7 @@ import { noise, TAU } from '../../engine/pixels.ts'
 import type { Palette, Point, Resolution } from '../../engine/pixels.ts'
 import type { AuthoredEffect, Element, Category } from '../taxonomy.ts'
 import type { Motif } from '../repertoire/types.ts'
+import { transformPainter } from '../../engine/combat/transform.ts'
 import { statusPalette } from '../../engine/combat/palettes.ts'
 
 export const palettes = {
@@ -83,7 +84,7 @@ export function referenceEffect(spec: ReferenceSpec): AuthoredEffect {
       if(layer!=='front'||!spec.loop&&phase>=(frames-1)/frames)return
       const t=spec.loop?cycle(phase):phase
       const f=spec.loop?1:Math.min(1,t*18,(1-t)*12)
-      spec.draw(drawing(p,palette,salt,!!view.characters,f),t)
+      spec.draw(drawing(transformPainter(p,[0,0],false,1,true),palette,salt,!!view.characters,f),t)
     }},
   }
 }

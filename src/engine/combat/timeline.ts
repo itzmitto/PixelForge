@@ -34,9 +34,11 @@ export interface Marker {
   stop?: number
   power?: number
   at?: Point
+  direction?: Point
+  velocity?: number
 }
 
-export interface Hit extends Hitstop { power: number; status: Status; at: Point; direction: Point; ground: boolean }
+export interface Hit extends Hitstop { power: number; velocity: number; status: Status; at: Point; direction: Point; ground: boolean }
 
 export function wallTime(time: number, hits: readonly Hitstop[]) {
   return time + hits.filter(hit => hit.time < time - 1e-8).reduce((total,hit) => total + hit.stop,0)
@@ -54,10 +56,20 @@ export function timeline(action: Exclude<Action, { clip: ClipId }>, gear: Gear |
   const status: Status = magic?.status ?? gear?.element ?? 'physical'
   const ground = status === 'earth' || (gear?.grip === 'heavy' && !!melee?.strikes.some(strike => strike[3] > 0.59))
   const power = (magic?.power ?? melee!.power) * (magic ? 1 : (gear?.weight ?? 1))
-  const hits: Hit[] = hitsAt.map((hit,i) => ({
-    time: hit*span, stop: Math.min(.25, (i ? .037 : .069)*power*hitStop) / rate, power,
-    at: ground ? [at[0],-2] : at, status, direction: [1,ground ? 0.65 : status === 'wind' ? -0.15 : 0.16], ground,
-  }))
+  const travel = magic?.cues.filter(([draw, , , anchor])=>projectileCues.has(draw)&&(anchor==='path'||anchor==='sky'))
+  const hits: Hit[] = hitsAt.map((hit,i) => {
+    const cue = travel?.filter(([,start])=>start<hit).at(-1)
+    const wind = melee?.strikes[i]
+    const velocity = cue ? (cue[3]==='sky' ? 63 : Math.max(16,at[0]+34))/Math.max(.06,(cue[2]-cue[1])*span)
+      : wind ? (gear?.length ?? 23) * Math.max(.25,Math.abs(wind[3]-wind[2])) / Math.max(.08,wind[1]*span)
+      : 0
+    const direction:Point = cue?.[3]==='sky' ? [.26,1] : ground ? [.8,.68]
+      : wind ? [1,Math.max(-.55,Math.min(.6,Math.sin(wind[3]-wind[2])*.81))] : [1,status==='wind' ? -.29 : .14]
+    return {
+      time:hit*span,stop:Math.min(.25,(i ? .037 : .069)*power*hitStop)/rate,power,status,velocity,direction,
+      at:ground?[at[0],-2]:at,ground,
+    }
+  })
   const duration = span + hits.reduce((sum,hit) => sum + hit.stop,0)
   const timed = (type: Marker['type'], progress: number): Marker => ({ type, time: wallTime(progress*span,hits) })
   const wind = magic ? magic.release*.59 : Math.max(.07, melee!.strikes[0][0] - melee!.strikes[0][1])
@@ -68,7 +80,7 @@ export function timeline(action: Exclude<Action, { clip: ClipId }>, gear: Gear |
     ...triggers.flatMap(f => [timed('release',f),timed('active',f+.021)]),
     ...hits.flatMap(hit => {
       const time = wallTime(hit.time,hits)
-      return [{ type: 'contact' as const, time, power: hit.power, stop: hit.stop, at: hit.at },
+      return [{ type: 'contact' as const, time, power: hit.power, stop: hit.stop, at: hit.at, direction:hit.direction, velocity:hit.velocity },
         ...hit.stop ? [{ type: 'impact freeze' as const, time, stop: hit.stop }] : []]
     }),
     ...melee ? hitsAt.map(hit=>timed('footstep',Math.max(0,hit-.022))) : [],

@@ -378,3 +378,14 @@ body:has(.inspector[open]) { overflow: hidden; }
 .preview-settings label { display: flex; justify-content: space-between; align-items: center; gap: 7px; padding: 4px; }
 .preview-settings select, .preview-settings input[type="number"] { max-width: 100px; color: var(--text); background: var(--bg); border: 1px solid var(--line); padding-inline: 5px; }
 .editor-loading { position: fixed; inset: auto 12px 12px auto; z-index: 5; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); }
+.library-toolbar .preview-settings { pointer-events: auto; }
+.library-toolbar + .gallery-section .gallery-header { padding-right: 230px; }
+@media (max-width: 650px) {
+  .library-toolbar { margin-bottom: 0; gap: 5px; }
+  .library-toolbar + .gallery-section .gallery-header { padding-right: 0; }
+}
+.effect-card { contain-intrinsic-block-size: auto calc(clamp(106px, 10.1vw, 196px) + 35px); }
+@media (max-width: 560px) {
+  .effect-card { contain-intrinsic-block-size: auto 132px; }
+  .effect-card[data-span="2"], .effect-card[data-span="3"] { contain-intrinsic-block-size: auto 152px; }
+}

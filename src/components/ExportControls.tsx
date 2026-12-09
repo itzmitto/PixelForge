@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Download } from 'lucide-react'
 import type { Effect } from '../effects/catalog.ts'
-import { exportModes, exportRates, frameCounts, renderSets, standardExport } from '../engine/export/atlas.ts'
-import type { AtlasOptions } from '../engine/export/atlas.ts'
+import { exportModes, exportRates, frameCounts, renderSets, standardExport } from '../engine/export/options.ts'
+import type { AtlasOptions } from '../engine/export/options.ts'
 import type { Presentation } from '../engine/program.ts'
 import { SelectField } from './SelectField.tsx'
 
@@ -35,6 +35,8 @@ export function ExportControls({ effect,presentation,studio }: Props) {
       {studio && <SelectField name="Render set" value={values.set} onChange={next=>change('set',next as AtlasOptions['set'])} options={Object.entries(renderSets)} />}
       <SelectField name="Timing" value={values.timing} onChange={next=>change('timing',next as AtlasOptions['timing'])}
         options={[[ 'frames','Frame count' ],[ 'native','Native duration' ],[ 'custom','Custom duration' ]]} />
+      <SelectField name="Loop mode" value={values.loopMode ?? 'source'} onChange={next=>change('loopMode',next as AtlasOptions['loopMode'])}
+        options={[[ 'source','Original' ],[ 'one-shot','One-shot' ],[ 'loop','Loop' ],[ 'ping-pong','Ping-pong' ]]} />
       <SelectField name="Export FPS" value={values.fps} onChange={next=>change('fps',Number(next))}
         options={exportRates.map(value=>[value,`${value} fps`])} />
       {values.timing==='frames' && <SelectField name="Frames" value={values.count} onChange={next=>change('count',Number(next))}

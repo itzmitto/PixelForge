@@ -63,9 +63,7 @@ function chooseGear(action: Action, settings: CombatSettings): Gear | undefined 
   return selected === 'none' ? undefined : arsenal[selected]
 }
 
-function paintTrail(p: Painter, palette: Palette, sample: (u: number) => StagedPose, gear: Gear, action: Action, target: Point, u: number, opacity: number) {
-  if (gear.grip === 'bow' || gear.grip === 'cast' || gear.grip === 'shield') return
-  const strikes = weaponMotion(gear, action, target)
+function paintTrail(p: Painter, palette: Palette, sample: (u: number) => StagedPose, strikes: ReturnType<typeof weaponMotion>, u: number, opacity: number) {
   for (const [hit,wind,,,,,hand] of strikes) {
     const start = hit-wind*.32, end = hit+.068
     if (u < start || u > end+.093) continue
@@ -120,16 +118,18 @@ export function prepareScene(input: Action, settings: CombatSettings = standardC
   const progress = history?.progress ?? ((t:number)=>t/duration)
   const status = settings.element === 'original' ? spell?.status ?? gear?.element ?? 'physical' : settings.element
   const hits: TargetHit[] = (history?.hits ?? []).map(hit => {
-    const block=target.guard > 0 && hit.power < 1.24
-    return { ...hit, status, power: hit.power * settings.knockback * (block ? 1-target.guard*.68 : 1)/target.mass,
-      damage: Math.max(1,Math.round(hit.power*29*(block ? 1-target.guard : 1))),
+    const momentum=hit.power*(hit.velocity ? .78+Math.min(.64,hit.velocity/540) : 1)
+    const block=target.guard > 0 && momentum < 1.24
+    return { ...hit, status, power: momentum * settings.knockback * (block ? 1-target.guard*.68 : 1)/target.mass,
+      damage: Math.max(1,Math.round(momentum*29*(block ? 1-target.guard : 1))),
       kind: status === 'physical' && gear?.grip === 'heavy' ? 'blunt' : status === 'physical' && gear?.grip === 'bow' ? 'arrow' : impactKind[status],
     }
   })
   const pose = preparePose(action, motionGear,at)
+  const trail = gear && gear.grip!=='bow' && gear.grip!=='cast' && gear.grip!=='shield' ? weaponMotion(gear,action,at) : []
   const sampled = (u: number) => pose(u,span,settings.poseRate,true)
   const sampleCue = spell ? sampled(spell.release) : undefined
-  const source = sampleCue ? (gear?.grip === 'cast' ? sampleCue.tip : sampleCue.main) : undefined
+  const source = sampleCue ? (gear?.grip === 'cast' || gear?.grip === 'bow' ? sampleCue.tip : sampleCue.main) : undefined
   let fields: [CombatParticles, CombatParticles, CombatParticles] | undefined
   const impactTimes = hits.map(hit=>wallTime(hit.time,hits))
   const poseNow = (t: number) => {
@@ -161,7 +161,10 @@ export function prepareScene(input: Action, settings: CombatSettings = standardC
           particles.burst(burstKind,hit.at,Math.round((8+value*10)*settings.intensity),value,settings.lifetime,seed+nextHit*563,0.82)
           if (spell && status==='fire') particles.burst('smoke',hit.at,Math.round(5*settings.intensity),value,settings.lifetime,seed+nextHit*91+48)
           if (!spell) particles.burst('spark',hit.at,Math.round(12*settings.intensity),value,settings.lifetime,seed+7103+nextHit)
-          material.burst(target.material,hit.at,Math.round((5+value*6)*settings.intensity),value,settings.lifetime,seed+nextHit*91+318,.57)
+          material.burst(target.material,hit.at,Math.round((5+value*6)*settings.intensity),
+            value,settings.lifetime,seed+nextHit*91+318,hit.direction[0]*.57)
+          if (settings.target==='wood')material.burst('dust',hit.at,Math.round(6*settings.intensity),value,settings.lifetime*.72,seed+nextHit*71+611)
+          if (settings.target==='golem')material.burst('dust',hit.at,Math.round(8*settings.intensity),value,settings.lifetime,seed+nextHit*71+822)
         }
         nextHit++
       }
@@ -210,12 +213,13 @@ export function prepareScene(input: Action, settings: CombatSettings = standardC
           if(body)drawTargetShadow(p,q.body.root,actorOpacity*.88)
           if(subject)drawTargetShadow(p,at[0],opacity)
           dust.draw(p,layer,statusPalette.earth)
+          if(subject && enabled.has('target')) material.draw(p,layer,statusPalette.earth)
         }
         if(trails && spell)spellCues(p,spell,source!,[q.body.root,-25],at,u,layer,c,seed,settings,opacity)
       } else {
         if(subject && enabled.has('target')) {
           drawTarget(p,settings.target,at[0],u*span,t,spell?.harmless ? [] : hits,opacity,settings.health,settings.damage)
-          material.draw(p,'front',statusPalette.earth)
+          material.draw(p,'front',settings.target==='construct' ? statusPalette.arcane : settings.target==='armor' ? statusPalette.physical : statusPalette.earth)
         }
         if(body && (enabled.has('character') || enabled.has('weapon'))) {
           const showGear = enabled.has('weapon')
@@ -225,7 +229,7 @@ export function prepareScene(input: Action, settings: CombatSettings = standardC
           if(enabled.has('character'))renderKnight(p,q.body,clip?.loop ? u*2*Math.PI : u*span,actorOpacity,main,off,knights[settings.knight])
           else { off?.(p); main?.(p) }
         }
-        if(trails && gear) paintTrail(p,c,sampled,gear,action,at,u,opacity)
+        if(trails && trail.length) paintTrail(p,c,sampled,trail,u,opacity)
         if(trails && spell)spellCues(p,spell,source!,[q.body.root,-25],at,u,layer,c,seed,settings,opacity)
       }
       if(trails && melee) for(const [i,hit] of hits.entries()){

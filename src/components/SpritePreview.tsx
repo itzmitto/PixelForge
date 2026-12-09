@@ -11,6 +11,12 @@ export const SpritePreview = memo(function SpritePreview({ effect, animate, sett
   { effect: LibraryEntry; animate: boolean; settings: GalleryPreferences; featured?: boolean }) {
   const anchor=useRef<HTMLSpanElement>(null)
   const elapsed=useRef(0)
+  const controls=useRef({animate,settings})
+  const policy=useRef<()=>void>(()=>{})
+  useEffect(()=>{
+    controls.current={animate,settings}
+    policy.current()
+  },[animate,settings])
   useEffect(()=>{
     const host=anchor.current
     if (!host) return
@@ -22,6 +28,7 @@ export const SpritePreview = memo(function SpritePreview({ effect, animate, sett
     let ctx: CanvasRenderingContext2D | null = null
     let sprite: Sprite | undefined
     let near=false, visible=false, hover=false, previous=-1
+    let lastFailure=0
 
     function draw(delta: number) {
       if (!sprite || !visible || document.hidden) return
@@ -44,6 +51,7 @@ export const SpritePreview = memo(function SpritePreview({ effect, animate, sett
     }
 
     function syncClock() {
+      const {animate,settings}=controls.current
       if (!sprite||!animate||settings.hoverOnly&&!hover) {
         clock?.stop();clock=undefined
         return
@@ -56,15 +64,19 @@ export const SpritePreview = memo(function SpritePreview({ effect, animate, sett
     }
 
     function preload() {
-      if (!near||asset||document.hidden) return
+      if (!near||asset||document.hidden||Date.now()-lastFailure<15000) return
       const current=asset=acquirePreview(effect.preview)
       void current.ready.then(loaded=>{
         if (asset!==current) return
+        delete host!.dataset.unavailable
         sprite=loaded
         draw(0)
         syncClock()
       },()=>{
-        if (asset===current) host!.dataset.unavailable='true'
+        if (asset!==current) return
+        host!.dataset.unavailable='true'
+        lastFailure=Date.now()
+        asset.release();asset=undefined
       })
     }
 
@@ -76,16 +88,17 @@ export const SpritePreview = memo(function SpritePreview({ effect, animate, sett
       delete host!.dataset.unavailable
     }
 
+    policy.current=syncClock
     const stopPreload=watchViewport(parent,inRange=>{
       near=inRange
       if (near) preload()
       else release()
-    },null,380)
+    },null,240)
     const stopVisible=watchViewport(parent,inRange=>{
       visible=inRange
       if (visible) draw(0)
     })
-    const enter=()=>{hover=true;syncClock()}
+    const enter=()=>{hover=true;preload();syncClock()}
     const leave=()=>queueMicrotask(()=>{hover=trigger.matches(':hover,:focus-within');if(near)syncClock()})
     const restore=()=>{if(!document.hidden){preload();draw(0)}}
     trigger.addEventListener('pointerenter',enter)
@@ -94,6 +107,7 @@ export const SpritePreview = memo(function SpritePreview({ effect, animate, sett
     trigger.addEventListener('focusout',leave)
     const stopPage=watchDocument(restore)
     return ()=>{
+      policy.current=()=>{}
       stopPreload();stopVisible();release()
       trigger.removeEventListener('pointerenter',enter)
       trigger.removeEventListener('pointerleave',leave)
@@ -101,6 +115,6 @@ export const SpritePreview = memo(function SpritePreview({ effect, animate, sett
       trigger.removeEventListener('focusout',leave)
       stopPage()
     }
-  },[effect,animate,settings,featured])
+  },[effect,featured])
   return <span className="sprite-preview" aria-hidden="true" ref={anchor} />
 })

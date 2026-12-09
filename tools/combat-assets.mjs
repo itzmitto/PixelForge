@@ -16,7 +16,9 @@ import { encodePNG } from './lib/png.mjs'
 import { root } from './lib/catalog.mjs'
 
 const groups = ['characters', 'weapons', 'spells', 'impacts', 'targets', 'combat', 'particles']
-const requested = process.argv.slice(2)
+const inputs = process.argv.slice(2)
+const selected = new Set(inputs.filter(arg=>arg.startsWith('--id=')).map(arg=>arg.slice(5)))
+const requested = inputs.filter(arg=>!arg.startsWith('--id='))
 if (requested.some(group => !groups.includes(group))) throw new Error(`Choose from ${groups.join(', ')}`)
 const enabled = new Set(requested.length ? requested : groups)
 const options = { ...standardExport, timing: 'native', mode: 'pair', columns: 8 }
@@ -24,7 +26,7 @@ const folder = join(root, 'public/sprites')
 let produced = 0
 
 function save(group, effect, view, exportOptions, outputName) {
-  if (!enabled.has(group)) return
+  if (!enabled.has(group) || selected.size && !selected.has(outputName ?? effect.id)) return
   const atlas = createAtlas(effect, view, { ...options, ...exportOptions })
   const { width, height } = atlas.layout
   const rgba = new Uint8ClampedArray(width * height * 4)

@@ -63,6 +63,10 @@ export class Raster {
   composite(out = new Uint8ClampedArray(this.color.length), background?: RGB | RGBA) {
     for (let j = 0, l = 0; j < this.color.length; j += 4, l += 3) {
       const covered = this.color[j + 3]
+      if (!background && covered === 0 && this.light[l] === 0 && this.light[l+1] === 0 && this.light[l+2] === 0) {
+        out[j] = out[j+1] = out[j+2] = out[j+3] = 0
+        continue
+      }
       const r = this.color[j] + this.light[l]
       const g = this.color[j + 1] + this.light[l + 1]
       const b = this.color[j + 2] + this.light[l + 2]

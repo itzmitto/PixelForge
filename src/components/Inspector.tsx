@@ -15,6 +15,8 @@ import { TimelineMarkers } from './TimelineMarkers.tsx'
 import { combatStageStyle, EffectCanvas } from './EffectCanvas.tsx'
 import { categoryIcons } from './icons.ts'
 
+const effectOptions=library.map(item=><option value={item.id} key={item.id}>{item.name}</option>)
+
 interface Props {
   entry: LibraryEntry
   favorite: boolean
@@ -176,7 +178,7 @@ function EffectControls({ effect, reducedMotion, onSelect, expanded, onExpand }:
         </div>
       </div>
       <div className="inspector-settings">
-        <label>Spell or effect <span className="select-wrap"><select value={effect.id} onChange={event => { const next = findEntry(event.target.value); if (next) { setFinished(false); setRestart(0); onSelect(next) } }}>{library.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</select><ChevronDown size={16} /></span></label>
+        <label>Spell or effect <span className="select-wrap"><select value={effect.id} onChange={event => { const next = findEntry(event.target.value); if (next) { setFinished(false); setRestart(0); onSelect(next) } }}>{effectOptions}</select><ChevronDown size={16} /></span></label>
         <dl className="details mono">
           <div><dt>Category</dt><dd className="card-tag" data-category={effect.category}><Icon size={13} /> {effect.category}</dd></div>
           <div><dt>Resolution</dt><dd>{effect.size[0]} × {effect.size[1]} px</dd></div>

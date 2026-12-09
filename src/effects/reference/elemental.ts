@@ -3,8 +3,9 @@ import type { Drawing, Art } from './art.ts'
 import type { Point } from '../../engine/pixels.ts'
 import { corona, mist, shockwave, sigil, singularity, vortex, weather } from '../repertoire/fields.ts'
 import { bolt, rift, vinesOfShade, wings } from '../repertoire/forms.ts'
-import { beam, lance, sphere, comet, volley } from '../repertoire/projectiles.ts'
+import { beam, lance, sphere, volley } from '../repertoire/projectiles.ts'
 import { blooms, fault, ridgeline, vines } from '../repertoire/terrain.ts'
+import { body } from './actor.ts'
 import { flame } from './environment.ts'
 
 function flake(a:Art,x:number,y:number,r:number,b:number){
@@ -65,7 +66,7 @@ export const iceArt = {
 
 export const stormArt = {
   'ball-lightning'(a,t){const x=wave(t)*34,y=wave(t*2)*16;a.motif(sphere,t,[x,y],14,0,.91);for(let i=0;i<4;i++){const u=t*2+i*.25;arc(a,t,[x,y],[x+wave(u)*24,y+wave(u+.25)*21],6)}},
-  'charge-up'(a,t){const r=4+out(t*1.6)*17;a.motif(sphere,t,[-10,1],r,0,.91);for(let i=0;i<7;i++){const u=t*.7+i/7;arc(a,t,[wave(u)*45,wave(u+.25)*29],[-10,1],7)}a.motif(corona,(t-.58)*2.38,[-10,1],36,12,.87)},
+  'charge-up'(a,t){body(a,t,undefined,-28);const r=4+out(t*1.6)*17;a.motif(sphere,t,[-10,1],r,0,.91);for(let i=0;i<7;i++){const u=t*.7+i/7;arc(a,t,[wave(u)*45,wave(u+.25)*29],[-10,1],7)}a.motif(corona,(t-.58)*2.38,[-10,1],36,12,.87)},
   'plasma-ball'(a,t){
     a.disc(0,29,25,5,1);a.fill(-12,23,24,7,2);a.ring(0,-2,28,29,3,.88)
     a.disc(0,-2,27,28,1,.28)
@@ -101,7 +102,7 @@ export const stormArt = {
 } satisfies Record<string,Drawing>
 
 export const magicArt = {
-  'arcane-beam-loop'(a,t){
+  'arcane-beam-loop'(a,t){body(a,t,undefined,-47);
     a.motif(beam,cycle(.32+t*.33),[0,0],7+wave(t*2)*3,15,.93,[-51,0],[50,3])
     a.ring(-49,0,6,15,4);a.shine(50,3,7,5)
     for(let i=0;i<8;i++){const u=cycle(t*2+i/8);a.pixel(-50+u*99,wave(u*2+t*3)*6,5,.73)}
@@ -120,7 +121,7 @@ export const magicArt = {
     for(let i=0;i<4;i++)a.line(pts[i],pts[(i+1)%4],4)
     for(let i=0;i<13;i++){const u=cycle(t+i*.11);a.pixel(wave(i)*33,20-u*24,3,swell(u))}
   },
-  'spell-charge'(a,t){
+  'spell-charge'(a,t){body(a,t,undefined,-26);
     const x=-13,y=-5,r=12+wave(t*3)*3
     a.motif(sphere,t,[x,y],r,0,.95)
     for(let i=0;i<20;i++){const u=cycle(t*3+i*.073),b=i*.59+t*5,r=5+(1-u)*36;a.pixel(x+Math.cos(b)*r,y+Math.sin(b)*r*.86,3+i%3,swell(u))}
@@ -148,7 +149,7 @@ export const magicArt = {
     a.line([0,1],[Math.cos(turn*.42)*r*.61,Math.sin(turn*.42)*r*.61+1],3,1.2)
     a.motif(corona,(t-.67)*3.02,[0,1],41,13)
   },
-  'divine-shield'(a,t){
+  'divine-shield'(a,t){body(a,t,undefined,0);
     a.disc(0,1,25,29,2,.19)
     a.ring(0,1,26,29,4,.93)
     a.ring(0,1,11+Math.abs(wave(t))*14,28,3,.82)
@@ -215,7 +216,7 @@ export const magicArt = {
     a.motif(bolt,t,[0,y],9,10,.51,[-33,12],[0,y])
     a.ring(0,y,18,17,3,.55)
   },
-  'leaf-storm'(a,t){
+  'leaf-storm'(a,t){body(a,t,undefined,0);
     a.motif(vortex,t,[0,27],36,4,.83)
     for(let i=0;i<27;i++){
       const u=cycle(t+i/27),b=t*2+i*.097,x=wave(b)*(17+u*25),y=27-u*62
@@ -241,5 +242,14 @@ export const magicArt = {
     }
     a.motif(corona,(t-.43)*1.74,p,25,9,.87)
   },
-  'legacy-meteor'(a,t){a.motif(comet,t,[0,0],12,14,.89,[-42,-28],[19,25]);a.motif(corona,(t-.57)*2.3,[19,25],32,11,.91)},
+  'thunder-funnel'(a,t){
+    a.motif(vortex,t,[0,29],39,4,1)
+    a.motif(mist,cycle(t+.23),[0,28],34,13,.83)
+    for(let i=0;i<26;i++){
+      const u=cycle(t+i*.11),b=t*2.7+i*.15,x=wave(b)*(17+u*26),y=25-u*63
+      a.shape([[x-2,y],[x,y-3],[x+5,y-2],[x+1,y+1]],2+i%3,swell(u))
+    }
+    if(cycle(t*3)<.24) arc(a,t,[17,-38],[2,-10],9)
+    a.ring(0,29,25+wave(t*3)*3,5,4,.72)
+  },
 } satisfies Record<string,Drawing>

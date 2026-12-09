@@ -241,3 +241,76 @@ test('combat export maps hit-stop onto atlas frames and replays after seeking', 
   atlas.render(0)
   assert.deepEqual(atlas.render(at),bytes)
 })
+
+test('shared visibility starts a late subscriber and pauses the scheduler without elapsed catch-up', async () => {
+  const { watchViewport } = await import('../src/engine/visibility.ts')
+  const { animateWhileVisible, PlaybackPriority } = await import('../src/engine/playback.ts')
+  const old = {
+    observer: globalThis.IntersectionObserver, document: globalThis.document,
+    request: globalThis.requestAnimationFrame, cancel: globalThis.cancelAnimationFrame,
+  }
+  const element = {} as HTMLElement
+  const observers: IntersectionObserverCallback[] = []
+  const page = Object.assign(new EventTarget(),{hidden:false})
+  const pending = new Map<number,FrameRequestCallback>()
+  let sequence = 0
+  globalThis.IntersectionObserver = class {
+    constructor(callback: IntersectionObserverCallback) { observers.push(callback) }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof IntersectionObserver
+  Object.defineProperty(globalThis,'document',{configurable:true,value:page})
+  globalThis.requestAnimationFrame=callback=>{pending.set(++sequence,callback);return sequence}
+  globalThis.cancelAnimationFrame=id=>{pending.delete(id)}
+  const emit=(visible:boolean)=>observers[0]([{target:element,isIntersecting:visible,intersectionRatio:visible?1:0}] as IntersectionObserverEntry[],null!)
+  const frame=(time:number)=>{
+    const callback=pending.values().next().value
+    pending.clear()
+    callback?.(time)
+  }
+  try {
+    let visible=false
+    const release=watchViewport(element,next=>{visible=next})
+    emit(true)
+    assert.equal(visible,true)
+    const deltas: number[]=[]
+    const job=animateWhileVisible(element,delta=>deltas.push(delta),{fps:15,priority:PlaybackPriority.Gallery})
+    await Promise.resolve()
+    assert.equal(observers.length,1)
+    assert.equal(pending.size,1)
+    frame(100)
+    frame(170)
+    assert.deepEqual(deltas,[0,70])
+    emit(false)
+    assert.equal(pending.size,0)
+    emit(true)
+    frame(54000)
+    assert.equal(deltas.at(-1),0)
+    page.hidden=true;page.dispatchEvent(new Event('visibilitychange'))
+    assert.equal(pending.size,0)
+    page.hidden=false;page.dispatchEvent(new Event('visibilitychange'))
+    frame(99000)
+    assert.equal(deltas.at(-1),0)
+    job.stop();release()
+    assert.equal(pending.size,0)
+  } finally {
+    globalThis.IntersectionObserver=old.observer
+    Object.defineProperty(globalThis,'document',{configurable:true,value:old.document})
+    globalThis.requestAnimationFrame=old.request
+    globalThis.cancelAnimationFrame=old.cancel
+  }
+})
+
+test('cross-fades retain a solved grip and shortest-arc rotation between manual poses', async () => {
+  const { preparePose, blendStaged } = await import('../src/engine/combat/choreography.ts')
+  const { handAt } = await import('../src/effects/combat-actor.ts')
+  const take=preparePose({clip:'rolling'},undefined,[45,-25])
+  const next=preparePose({clip:'staff'},undefined,[45,-25])
+  const from=take(.97,1.3,24,true), to=next(0,1.3,24,true)
+  const half=blendStaged(from,to,.5)
+  assert.equal(blendStaged(from,to,0),from)
+  assert.equal(blendStaged(from,to,1),to)
+  assert.deepEqual(half.main,handAt(half.body))
+  assert.ok(Math.abs((half.body.roll??0)-(from.body.roll??0))<.1)
+})

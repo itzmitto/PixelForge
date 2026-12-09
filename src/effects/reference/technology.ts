@@ -1,3 +1,5 @@
+import { body, tint } from './actor.ts'
+import { ink } from '../../engine/painter.ts'
 import { clamp, cycle, out, swell, wave } from './art.ts'
 import type { Art, Drawing } from './art.ts'
 import type { Point } from '../../engine/pixels.ts'
@@ -92,6 +94,7 @@ export const technology = {
     a.light(0,0,22,26,3,.42)
   },
   'force-field'(a,t){
+    body(a,t)
     const hit=cycle(t*3)
     a.motif(ward,t,[0,0],28+wave(t*3)*3,8,.93)
     for(let i=0;i<3;i++){
@@ -110,6 +113,7 @@ export const technology = {
       a.fill(x-w,y,w*1.65,2,y%4?3:4,.86)
       if(u<.32)a.fill(x+w+7,y,3+a.rnd(y)*8,1,5,.73)
     }
+    body(a,t,(x,y,c)=>u<.37 && (x+y+Math.floor(t*22))%8<3 ? undefined : tint(c,ink(a.palette[4]),u<.36?.66:.23))
     a.fill(-7,-8,14,4,0)
     a.line([-3,-6],[5,-6],5)
   },
@@ -131,7 +135,8 @@ export const technology = {
     }
   },
   scanner(a,t){
-    wire(a,t*.28,0,19)
+    if(a.characters)body(a,t,(_x,y,c)=>tint(c,ink(a.palette[4]),Math.max(0,1-Math.abs(y+29-57*cycle(t*2))/8)*.72))
+    else wire(a,t*.28,0,19)
     const y=-29+57*cycle(t*2)
     a.fill(-25,y-3,51,6,2,.49);a.line([-27,y],[27,y],5)
     for(const x of [-29,29])for(const v of [-26,26]){
@@ -148,8 +153,8 @@ export const technology = {
       a.shape([[x-4,y],[x-1,y-3],[x+4,y-1],[x+3,y+3]],2+i%3,swell(u))
     }
   },
-  'warp-in'(a,t){platform(a,30);column(a,t,23*swell(t)+.1,29);wire(a,t,-3,26*clamp((t-.25)*2));a.motif(corona,t,[0,20],23,8,.54)},
-  'warp-out'(a,t){wire(a,t,0,25*(1-out(t)));column(a,t,27*swell(t)+.1,28);a.motif(rift,t,[0,0],26,10,.88)},
+  'warp-in'(a,t){platform(a,30);column(a,t,23*swell(t)+.1,29);if(a.characters)body(a,t,(_x,y,c)=>y<26-out(t*1.3)*53?undefined:c);else wire(a,t,-3,26*clamp((t-.25)*2));a.motif(corona,t,[0,20],23,8,.54)},
+  'warp-out'(a,t){if(a.characters)body(a,t,(x,_y,c)=>Math.abs(x)>23*(1-out(t))?undefined:c);else wire(a,t,0,25*(1-out(t)));column(a,t,27*swell(t)+.1,28);a.motif(rift,t,[0,0],26,10,.88)},
 } satisfies Record<string,Drawing>
 
 export const projectiles = {

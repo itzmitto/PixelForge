@@ -1,3 +1,4 @@
+import { body } from './actor.ts'
 import { clamp, cycle, out, swell, wave } from './art.ts'
 import type { Art, Drawing } from './art.ts'
 import { corona, shockwave, sigil } from '../repertoire/fields.ts'
@@ -109,7 +110,8 @@ export const ui = {
     for(let i=0;i<5;i++)a.line([-12-i*4,y+11],[i*5-19,y+13+8*t],3,.57,1-t)
   },
   exclamation(a,t){
-    const y=12-31*out(t*2.3)+wave(t*3)*4
+    body(a,t,undefined,0,9)
+    const y=3-32*out(t*2.3)+wave(t*3)*4
     a.shape([[0,y-18],[22,y+12],[-22,y+12]],1)
     a.shape([[0,y-15],[18,y+10],[-18,y+10]],3)
     text(a,'!',0,y-7,3,5)
@@ -129,6 +131,7 @@ export const ui = {
     a.shine(28,-9,4,5,swell(t))
   },
   'level-up'(a,t){
+    body(a,t,undefined,0,8,.95)
     a.motif(sigil,t,[0,26],39,8,.95)
     a.motif(corona,t,[0,3],38,13,.64)
     text(a,'LEVEL',0,-24-9*out(t),3,4)

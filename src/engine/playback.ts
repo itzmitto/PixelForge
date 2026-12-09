@@ -59,7 +59,12 @@ function tick(now: number) {
       const interval = 1000/job.fps
       job.due = job.due ? job.due + interval * Math.max(1,Math.floor((now-job.due)/interval)+1) : now+interval
       job.time = now
-      job.draw(Math.min(delta,Math.max(80,1000/job.fps*1.35)))
+      try { job.draw(Math.min(delta,Math.max(80,1000/job.fps*1.35))) }
+      catch (error) {
+        queue.delete(job)
+        job.visible=false
+        reportError(error)
+      }
     }
   }
   sync()

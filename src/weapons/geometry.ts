@@ -1,5 +1,4 @@
 import { poly, stroke } from '../effects/combat-actor.ts'
-import { weaponPoint } from '../effects/combat-weapons.ts'
 import { ink } from '../engine/painter.ts'
 import type { Painter } from '../engine/painter.ts'
 import type { Point } from '../engine/pixels.ts'
@@ -65,7 +64,8 @@ export function gem(x: number, y: number, r: number, material: Material): Shape[
 }
 
 export function drawGear(p: Painter, gear: Gear, hand: Point, angle: number, opacity: number, draw = 0, time = 0) {
-  const at = (point: Point) => weaponPoint(hand, angle, ...point)
+  const c=Math.cos(angle),s=Math.sin(angle)
+  const at = ([x,y]: Point): Point => [hand[0]+x*c-y*s,hand[1]+x*s+y*c]
   if (gear.string) {
     const nock = at([-2 - 15 * draw, 0])
     for (const point of gear.string) stroke(p, at(point), nock, 0.54, '#e1c8b2', opacity)
