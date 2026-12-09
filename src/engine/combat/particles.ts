@@ -1,3 +1,4 @@
+import type { CombatSettings } from './settings.ts'
 import { ink, seeded } from '../painter.ts'
 import type { Painter } from '../painter.ts'
 import type { Palette, Point } from '../pixels.ts'
@@ -34,29 +35,31 @@ export class CombatParticles {
   private readonly kinds = new Uint8Array(400)
   private count = 0
 
+  get size() { return this.count }
+
   clear() { this.count = 0 }
 
-  burst(kind: ParticleKind, at: Point, amount: number, power: number, life: number, seed: number, direction = 0) {
+  burst(kind: ParticleKind, at: Point, amount: number, power: number, life: number, seed: number, direction = 0, settings?: CombatSettings) {
     const random = seeded(seed)
     const type = kinds.indexOf(kind)
     for (let i = 0; i < amount && this.count < this.kinds.length; i++) {
       const row = this.count * STRIDE
       this.kinds[this.count++] = type
       const a = random() * Math.PI * 2
-      const velocity = (9 + random() * 37) * Math.min(1.7, Math.sqrt(power))
-      this.data[row] = at[0] + (random() - 0.5) * 5
-      this.data[row + 1] = at[1] + (random() - 0.5) * 4
+      const velocity = (9 + random() * 37) * Math.min(1.7, Math.sqrt(power)) * (settings?.velocity ?? 1)
+      this.data[row] = at[0] + (random() - 0.5) * 5 * (settings?.spread ?? 1)
+      this.data[row + 1] = at[1] + (random() - 0.5) * 4 * (settings?.spread ?? 1)
       this.data[row + 2] = Math.cos(a) * velocity + direction * 19
       this.data[row + 3] = Math.sin(a) * velocity * 0.7 - 11 * power
       this.data[row + 4] = 0
       this.data[row + 5] = (0.25 + random() * 0.6) * life
-      this.data[row + 6] = 1 + random() * (kind === 'smoke' || kind === 'cloud' ? 5 : 2)
+      this.data[row + 6] = (1 + random() * (kind === 'smoke' || kind === 'cloud' ? 5 : 2))*(settings?.particleSize ?? 1)
       this.data[row + 7] = random() * Math.PI * 2
       this.data[row + 8] = (random() - 0.5) * 24
     }
   }
 
-  step(dt: number) {
+  step(dt: number,settings?: CombatSettings) {
     const a = this.data
     for (let i = this.count - 1; i >= 0; i--) {
       const row = i * STRIDE
@@ -68,9 +71,9 @@ export class CombatParticles {
         this.kinds[i] = this.kinds[last]
         continue
       }
-      const decay = Math.exp(-drag * dt)
-      a[row + 2] = (a[row + 2] + a[row + 8] * dt) * decay
-      a[row + 3] = (a[row + 3] + gravity * dt) * decay
+      const decay = Math.exp(-drag * dt*(settings?.drag ?? 1))
+      a[row + 2] = (a[row + 2] + (a[row + 8]*(settings?.turbulence ?? 1)+(settings?.wind ?? 0))*dt) * decay
+      a[row + 3] = (a[row + 3] + gravity * dt*(settings?.gravity ?? 1)) * decay
       a[row] += a[row + 2] * dt
       a[row + 1] += a[row + 3] * dt
       if (a[row + 1] >= 0 && a[row + 3] > 0) {

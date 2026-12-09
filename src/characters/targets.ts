@@ -1,3 +1,5 @@
+import { targetTuning } from '../engine/combat/settings.ts'
+import type { TargetTuning } from '../engine/combat/settings.ts'
 import { poly, stroke } from '../effects/combat-actor.ts'
 import { drawTrainingDummy, sampleDummy } from '../effects/training-dummy.ts'
 import type { Contact } from '../effects/training-dummy.ts'
@@ -28,7 +30,7 @@ const tint: Partial<Record<Status, string>> = {
 
 const digitRows = ['75557','26227','71747','71717','55711','74717','74757','71122','75757','75717']
 
-export function drawTarget(p: Painter, id: TargetId, x: number, t: number, wall: number, hits: readonly TargetHit[], opacity: number, health: boolean, damage: boolean) {
+export function drawTarget(p: Painter, id: TargetId, x: number, t: number, wall: number, hits: readonly TargetHit[], opacity: number, health: boolean, damage: boolean, tuning?: TargetTuning) {
   const definition = targets[id]
   let last: TargetHit | undefined
   for (let i=hits.length-1;i>=0;i--) {
@@ -40,7 +42,8 @@ export function drawTarget(p: Painter, id: TargetId, x: number, t: number, wall:
   const flash = spring.flash
   const weight = last?.power ?? 0
   const xBase = x + spring.slide
-  const airtime = status === 'earth' && age < 0.63 ? Math.sin(Math.PI * age / 0.63) * Math.min(12, 7 * weight) : 0
+  const lift = status === 'earth' || (last?.direction[1] ?? 0)<-.28
+  const airtime = lift && age < .63 ? Math.sin(Math.PI*age/.63)*Math.min(19,7*weight) : 0
   const lean = spring.lean + (weight > 1.2 && age < 0.87 ? Math.sin(age / 0.87 * Math.PI) ** 2 * 0.47 * (last?.direction[0] ?? 1) : 0)
   const skin = status && tint[status] ? ink(tint[status]) : undefined
   const flicker = status === 'lightning' && age < 0.57 ? (Math.floor(wall * 55) % 3 - 1) * 1.6 : 0
@@ -88,8 +91,8 @@ export function drawTarget(p: Painter, id: TargetId, x: number, t: number, wall:
         stone(n*12,-28,6,4, '#616c88','#c5c6c8')
         stone(n*15,-21+spring.loose*n*2,4,6,base,'#a8b7ba')
       }
-      const shielding = age < 0.44 && weight < 1.2
-      stone(-12,-19 - (shielding ? (1-age/0.44)*8 : 0),8,10,'#4e586e','#c5aa7d')
+      const shielding = tuning?.stance==='blocking' || age < .44 && weight < 1.2
+      stone(-12,-19 - (shielding ? (tuning?.stance==='blocking' ? 8 : (1-age/.44)*8) : 0),8,10,'#4e586e','#c5aa7d')
       if (weight > 1.2 && age < 1) {
         line([-6,-32],[-3,-27],0.55,dark); line([-3,-27],[-7,-23],0.55,dark)
       }
@@ -164,8 +167,9 @@ export function drawTarget(p: Painter, id: TargetId, x: number, t: number, wall:
       break
     }
   }
-  if (last && age < 1.22) {
-    const f = opacity * (1-age/1.22), b = last.at[1]
+  const statusDuration = 1.22*(status==='fire' ? tuning?.burn ?? 1 : status==='ice' ? tuning?.freeze ?? 1 : 1)
+  if (last && age < statusDuration) {
+    const f = opacity * (1-age/statusDuration), b = last.at[1]
     if (skin || flash > 0) {
       const [px,py] = pos(0,b)
       p.ellipse(px,py,id === 'slime' ? 12 : 7,7,(px,py,d) => {
@@ -189,7 +193,7 @@ export function drawTarget(p: Painter, id: TargetId, x: number, t: number, wall:
     }
   }
   if (health) {
-    const hp = clamp(1 - hits.filter(hit => hit.time <= t).reduce((sum, hit) => sum + hit.damage, 0) / 160)
+    const hp = clamp(1 - hits.filter(hit => hit.time <= t).reduce((sum, hit) => sum + hit.damage, 0) / (tuning?.health ?? targetTuning.health))
     const y = -definition.height-9
     stroke(p,[x-15,y],[x+15,y],2.2,'#242036',opacity)
     if (hp > 0) stroke(p,[x-14,y],[x-14+28*hp,y],0.7,hp < 0.35 ? '#dd7863' : '#9acf8d',opacity)

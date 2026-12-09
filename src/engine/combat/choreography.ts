@@ -39,7 +39,7 @@ export function weaponMotion(gear: Gear, action: Action, target: Point) {
   return []
 }
 
-export function preparePose(action: Action, gear: Gear | undefined, target: Point) {
+export function preparePose(action: Action, gear: Gear | undefined, target: Point, stageX = 0, stageY = 0) {
   let keys: PoseKey[]
   let rotation: readonly (readonly [number, number])[]
   const swings = gear ? weaponMotion(gear, action, target) : []
@@ -76,9 +76,10 @@ export function preparePose(action: Action, gear: Gear | undefined, target: Poin
     const gravity = 'melee' in action ? action.melee.airborne ?? 0 : 0
     const ranged = gear.grip === 'bow' || gear.grip === 'cast'
     if ('melee' in action && !ranged) base = Math.max(-65, Math.min(20, target[0] - gear.length - 40))
+    base += stageX
     if (isBow) bowRelease = swings[0][0] - swings[0][1]*.32
     for (const [i,[hit,wind,start,contact,end,slide,hand]] of swings.entries()) {
-      const opening = Math.max(i ? swings[i-1][0]+.048 : .055, hit-wind)
+      const opening = Math.max(i ? swings[i-1][0]+.048 : .055, hit-wind*Math.min(1.38,.83+gear.weight*.17))
       const release = Math.max(opening+.013,hit-wind*.32)
       const offhand = hand === 1
       const startPose = gravity ? lift(drawn, gravity*.54) : drawn
@@ -97,10 +98,10 @@ export function preparePose(action: Action, gear: Gear | undefined, target: Poin
       const handLocal = handAt(hitBody,offhand ? 1 : 0)
       const tip = weaponPoint(handLocal,contact,...strikePoint)
       const root = ranged ? offset*.46 : Math.max(0,Math.min(96,target[0]-base-tip[0]-1))
-      keys.push([opening,{ ...windPose,root: i ? Math.max(0,root-9) : offset*.18 },smoothKey],
+      keys.push([opening,{ ...windPose,turn:-.23-gear.weight*.1,hipTurn:-.12,look:.13,root: i ? Math.max(0,root-9) : offset*.18 },smoothKey],
         [release,{ ...windPose,root: i ? Math.max(0,root-6) : offset*.38 },smoothKey],
-        [hit,{ ...hitBody,root },step(3,0)],
-        [slashEnd,{ ...impact,root: root + (ranged ? 3 : 5),hand: [17,-17],rear: [12,-19],rearDepth: offhand ? 6 : -4 },settle],
+        [hit,{ ...hitBody,root,turn:.24+gear.weight*.09,hipTurn:.24,look:-.12 },step(3,0)],
+        [slashEnd,{ ...impact,turn:.36,hipTurn:.24,look:-.08,root: root + (ranged ? 3 : 5),hand: [17,-17],rear: [12,-19],rearDepth: offhand ? 6 : -4 },settle],
         [finish,{ ...crouch,root: root+6 },smoothKey])
       turns.push([opening,start],[release,start+.05],[hit,contact],[slashEnd,end],[finish,end-.23])
     }
@@ -162,7 +163,12 @@ export function preparePose(action: Action, gear: Gear | undefined, target: Poin
     const angleAt = (i: number) => rotation[i][1]
     const angle = next <= 0 ? angleAt(rotation.length-1)
       : mix(angleAt(next-1),angleAt(next),ease((u-rotation[next-1][0])/(rotation[next][0]-rotation[next-1][0]),'smooth'))
-    let q = { ...body,root: body.root+base }
+    const moving = !!swings.length && gear?.grip!=='bow' && gear?.grip!=='cast'
+    const plant = moving && body.backFoot[1]>-3 ? Math.min(7,Math.max(0,body.root*.44)) : 0
+    let q = { ...body,root:body.root+base+(swings.length ? 0 : stageX),
+      backFoot:[body.backFoot[0]-plant,body.backFoot[1]] as Point }
+    if (stageY) q = { ...q, hip:[q.hip[0],q.hip[1]+stageY],chest:[q.chest[0],q.chest[1]+stageY],hand:[q.hand[0],q.hand[1]+stageY],
+      elbow:[q.elbow[0],q.elbow[1]+stageY],rear:[q.rear[0],q.rear[1]+stageY],frontFoot:[q.frontFoot[0],q.frontFoot[1]+stageY],backFoot:[q.backFoot[0],q.backFoot[1]+stageY] }
     const main = handAt(q)
     const bowDraw = bowRelease >= 0 ? ease((u-(bowRelease-.24))/.24) * (1-ease((u-bowRelease)/.055)) : 0
     const grip = gear?.rear ?? 0

@@ -1,9 +1,11 @@
+import { applyAppearance } from './appearance.ts'
+import type { Appearance } from './appearance.ts'
 import { FPS } from './pixels.ts'
 import type { Palette, Point, Resolution } from './pixels.ts'
 import { Painter, Raster } from './painter.ts'
 import type { PoseBlend } from './combat/choreography.ts'
-import type { CombatSettings } from './combat/settings.ts'
-import type { Action } from './combat/timeline.ts'
+import type { CombatSettings, Overlay } from './combat/settings.ts'
+import type { Marker, Action } from './combat/timeline.ts'
 
 export const SIM_HZ = 120
 export type Layer = 'back' | 'front'
@@ -11,6 +13,8 @@ export interface Presentation {
   characters?: boolean
   palette?: Palette
   combat?: CombatSettings
+  debug?: readonly Overlay[]
+  appearance?: Appearance
   seed?: number
   poseBlend?: PoseBlend
 }
@@ -34,6 +38,7 @@ export interface RasterEffect {
   program: Program
   characters?: boolean
   combat?: Action
+  markers?: readonly (Marker | { type: 'marker'; time: number; label: string })[]
   cameraShake?(phase: number): Point
 }
 
@@ -41,9 +46,8 @@ export function createRasterRenderer(effect: RasterEffect, presentation: Present
   const { origin, program } = effect
   const seed = presentation.seed ?? effect.seed
   const fps = effect.fps ?? FPS
-  const palette = presentation.palette ?? effect.palette
   const localRaster = sharedRaster ? undefined : new Raster(effect.size)
-  const localPainter = localRaster && new Painter(localRaster, origin)
+  let painterForRaster = localRaster && new Painter(localRaster, origin)
   let sim: Simulation | undefined
   let step = 0
 
@@ -60,8 +64,11 @@ export function createRasterRenderer(effect: RasterEffect, presentation: Present
         step++
       }
     }
+    const palette = presentation.palette ?? effect.palette
     const raster = sharedRaster?.() ?? localRaster!
-    const painter = localPainter ?? new Painter(raster, origin)
+    if (painterForRaster?.raster!==raster) painterForRaster = new Painter(raster,origin)
+    const base = painterForRaster
+    const painter = presentation.appearance ? applyAppearance(base,presentation.appearance) : base
     raster.clear()
     for (const layer of layers) {
       const phase = frame / effect.frames

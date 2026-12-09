@@ -13,6 +13,7 @@ export function ink(hex: string): RGBA {
   if (!/^#(?:[\da-f]{6}|[\da-f]{8})$/i.test(hex)) throw new Error(`Invalid color: ${hex}`)
   const n = Number.parseInt(hex.slice(1).padEnd(8, 'f'), 16)
   const color: RGBA = [n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, (n & 255) / 255]
+  if (inkCache.size>=2048) inkCache.delete(inkCache.keys().next().value!)
   inkCache.set(hex, color)
   return color
 }

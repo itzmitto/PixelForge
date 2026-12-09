@@ -1,10 +1,11 @@
 import type { Effect } from '../../effects/catalog.ts'
-import { prepareScene, statusPalette } from '../combat/scene.ts'
+import { prepareScene, stageGeometry, statusPalette } from '../combat/scene.ts'
 import { standardCombat } from '../combat/settings.ts'
 import type { SceneLayer } from '../combat/timeline.ts'
 import { Raster, Painter, ink } from '../painter.ts'
 import { FPS } from '../pixels.ts'
 import type { Palette, Point, Resolution } from '../pixels.ts'
+import { applyAppearance } from '../appearance.ts'
 import { createRasterRenderer } from '../program.ts'
 import type { Presentation } from '../program.ts'
 
@@ -30,12 +31,13 @@ export function spriteSheetLayout(frames: number, width: number, height: number,
 export function createAtlas(effect: Effect, presentation: Presentation, options: AtlasOptions) {
   const scale=integer('Scale',options.scale,1,6)
   const padding=integer('Padding',options.padding,0,64)
-  const sourceSize=effect.size
+  const settings=presentation.combat ?? standardCombat
+  const action='program' in effect ? effect.combat : undefined
+  const geometry=action ? stageGeometry(settings) : undefined
+  const sourceSize=geometry?.size ?? effect.size
   const baseWidth=options.width || sourceSize[0], baseHeight=options.height || sourceSize[1]
   const width=integer('Frame width',baseWidth,8,1024)*scale
   const height=integer('Frame height',baseHeight,8,1024)*scale
-  const settings=presentation.combat ?? standardCombat
-  const action='program' in effect ? effect.combat : undefined
   const applied = options.set === 'combat' ? settings : { ...settings, layers:layers[options.set],
     showActor:true,showTarget:true,ground:true }
   const seed = settings.seed ?? presentation.seed ?? ('program' in effect ? effect.seed : 0)
@@ -43,18 +45,25 @@ export function createAtlas(effect: Effect, presentation: Presentation, options:
   const fps=integer('FPS',options.fps,1,120)
   const native=scene?.duration ?? effect.frames/('program' in effect ? effect.fps ?? FPS : FPS)
   const duration=options.timing==='native' ? native : options.timing==='custom' ? options.seconds : options.count/fps
-  if (!Number.isFinite(duration) || duration<.05 || duration>30) throw new RangeError('Duration must be between 0.05 and 30 seconds')
-  const count=integer('Frame count',options.timing==='frames' ? options.count : Math.ceil(duration*fps-1e-8),1,options.timing==='frames'?240:720)
-  const layout=spriteSheetLayout(count,width,height,integer('Columns',options.columns,1,240),padding)
-  if (width*height>maxPixels || options.mode!=='frames' && (layout.width*layout.height>maxPixels || layout.width>16384 || layout.height>16384)) {
-    throw new RangeError('Atlas is too large. Reduce scale, frame size, frame count, or padding.')
-  }
+  if (!Number.isFinite(duration) || duration<=0 || duration>3600) throw new RangeError('Duration must be between one frame and one hour')
+  const count=integer('Frame count',options.timing==='frames' ? options.count : Math.ceil(duration*fps-1e-8),1,12000)
+  const cellW=width+2*padding,cellH=height+2*padding
+  const columns=Math.min(count,integer('Columns',options.columns,1,240),Math.floor(8192/cellW),Math.floor(maxPixels/(cellW*cellH)))
+  if (!columns || cellH>8192) throw new RangeError('Frame and padding exceed the atlas page size.')
+  const rows=Math.min(Math.floor(8192/cellH),Math.floor(maxPixels/(cellW*cellH*columns)))
+  const pageSize=rows*columns
+  const pages=Array.from({ length:Math.ceil(count/pageSize) },(_,i) => {
+    const start=i*pageSize, end=Math.min(start+pageSize,count)
+    return {start,end,...spriteSheetLayout(end-start,width,height,columns,padding)}
+  })
+  const layout=pages[0]
   const palette: Palette = presentation.palette ?? (scene && settings.element !== 'original' ? statusPalette[scene.status] : effect.palette)
-  const origin: Point = 'program' in effect ? effect.origin : [Math.floor(sourceSize[0]/2),Math.floor(sourceSize[1]/2)]
+  const origin: Point = geometry?.origin ?? ('program' in effect ? effect.origin : [Math.floor(sourceSize[0]/2),Math.floor(sourceSize[1]/2)])
   const raster = new Raster(sourceSize)
   const painter = new Painter(raster,origin)
   const renderer = !scene && 'program' in effect ? createRasterRenderer(effect,{ ...presentation, seed, palette },()=>raster) : undefined
   const legacyPainter = !scene && !renderer ? new Painter(raster) : undefined
+  const styled = presentation.appearance ? applyAppearance(painter,presentation.appearance) : painter
   const offset: Point = [Math.floor((baseWidth-sourceSize[0])/2),Math.floor((baseHeight-sourceSize[1])/2)]
   const pivot = { x:(origin[0]+offset[0])*scale,y:(origin[1]+offset[1])*scale }
   const nativeLoop = scene?.loop ?? effect.loop
@@ -63,8 +72,9 @@ export function createAtlas(effect: Effect, presentation: Presentation, options:
   const animationId=scene?.animation ? `knight-${scene.animation.toLowerCase()}` : effect.id
   const file = (index: number) => `${animationId}-${String(index).padStart(3,'0')}.png`
   const frames = Array.from({length:count},(_,i) => {
-    const x=(i%layout.columns)*(width+2*padding)+padding, y=Math.floor(i/layout.columns)*(height+2*padding)+padding
-    return { filename:file(i),frame:{x,y,w:width,h:height},rotated:false,trimmed:false,
+    const page=Math.floor(i/pageSize),slot=i%pageSize,cols=pages[page].columns
+    const x=(slot%cols)*cellW+padding, y=Math.floor(slot/cols)*cellH+padding
+    return { filename:file(i),...(pages.length>1 ? {page} : {}),frame:{x,y,w:width,h:height},rotated:false,trimmed:false,
       spriteSourceSize:{x:0,y:0,w:width,h:height},sourceSize:{w:width,h:height},
       duration:Math.round(Math.min(duration,(i+1)/fps)*1000)-Math.round(i/fps*1000),
     }
@@ -72,22 +82,26 @@ export function createAtlas(effect: Effect, presentation: Presentation, options:
   const background = options.background ? ink(options.background) : undefined
   const sourceTime = (i: number) => i/fps * native / duration
   const indexAt = (time: number) => Math.min(count-1,Math.max(0,Math.ceil(time/native*duration*fps-1e-8)))
-  const markers = scene?.markers.map(marker => ({ ...marker, time:marker.time/native*duration,
+  const markers = (scene?.markers ?? ('program' in effect ? effect.markers : undefined) ?? []).map(event => {
+    const marker = { stop:undefined,at:undefined,...event }
+    return { ...marker,time:marker.time/native*duration,
     stop:marker.stop===undefined ? undefined : marker.stop/native*duration,
     frame:indexAt(marker.time),
     at:marker.at && {x:pivot.x+marker.at[0]*scale*(settings.facing==='left'?-1:1),y:pivot.y+marker.at[1]*scale},
-  })) ?? []
+  } })
   const sockets = scene && frames.map((_,i) => {
     const pins=scene.sockets(sourceTime(i))
     const project=([x,y,z]: number[])=>({x:(x+offset[0])*scale,y:(y+offset[1])*scale,z:z*scale})
     return { weapon:project(pins.weapon),shield:project(pins.shield),cape:project(pins.cape) }
   })
   const name = `${animationId}${options.set === 'combat' ? '' : '-'+options.set}`
+  const sheetFile = (page:number) => `${name}${pages.length>1 ? '-'+String(page+1).padStart(2,'0') : ''}.png`
   const metadata = {
     frames,
     meta:{
-      app:'PixelForge',version:'2.0',image:`${name}.png`,format:'RGBA8888',
+      app:'PixelForge',version:'2.0',image:sheetFile(0),format:'RGBA8888',
       size:{w:layout.width,h:layout.height},scale:String(scale),
+      ...(pages.length>1 ? { pages:pages.map((page,i) => ({image:sheetFile(i),from:page.start,to:page.end-1,size:{w:page.width,h:page.height}})) } : {}),
       frameTags:[{ name:animationId,from:0,to:count-1,direction:loopMode==='ping-pong'?'pingpong':'forward' }],
       pixelforge:{
         animationId,displayName:effect.name,fps,frameCount:count,duration,nativeDuration:native,loop,loopMode,pivot,
@@ -105,18 +119,18 @@ export function createAtlas(effect: Effect, presentation: Presentation, options:
   const output=new Uint8ClampedArray(width*height*4)
 
   return {
-    name,count,layout,metadata,file,size:[width,height] as Resolution,
+    name,count,layout,pages,sheetFile,metadata,file,size:[width,height] as Resolution,
     render(index: number) {
       integer('Frame',index,0,count-1)
       const t=sourceTime(index)
       if(scene){
         raster.clear()
-        for(const layer of ['back','front'] as const)scene.draw(painter,t,layer,palette,options.set==='combat' ? presentation.characters ?? true : true)
+        for(const layer of ['back','front'] as const)scene.draw(styled,t,layer,palette,options.set==='combat' ? presentation.characters ?? true : true)
         if(options.set==='light')raster.color.fill(0)
       } else if(renderer)renderer.renderTime(t)
       else if('draw' in effect && legacyPainter){
         raster.clear()
-        effect.draw(legacyPainter.context,t/native,palette,sourceSize)
+        effect.draw((presentation.appearance ? applyAppearance(legacyPainter,presentation.appearance,origin) : legacyPainter).context,t/native,palette,sourceSize)
       }
       raster.composite(raw,background)
       if (width===sourceSize[0] && height===sourceSize[1] && scale===1) return raw

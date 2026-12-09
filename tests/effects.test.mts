@@ -314,3 +314,30 @@ test('cross-fades retain a solved grip and shortest-arc rotation between manual 
   assert.deepEqual(half.main,handAt(half.body))
   assert.ok(Math.abs((half.body.roll??0)-(from.body.roll??0))<.1)
 })
+
+test('timeline projects validate, interpolate, replay, and paginate long exports', async () => {
+  const { buildProject } = await import('../src/editor/project-render.ts')
+  const { newProject,newClip,sampleKeys } = await import('../src/editor/project-model.ts')
+  const { validateProject } = await import('../src/editor/project-storage.ts')
+  const { createAtlas,standardExport } = await import('../src/engine/export/atlas.ts')
+  const source = effects.find(effect=>effect.id==='horizontal-slash')!
+  const project = newProject(source.id,'combo')
+  const action = project.clips[0]
+  action.keys = [{id:'first',frame:0,property:'x',value:0,curve:'linear'},{id:'second',frame:20,property:'x',value:16,curve:'linear'}]
+  assert.equal(sampleKeys(action.keys,10).x,8)
+  const marker = newClip('marker',source.id,12)
+  project.clips.push(marker)
+  assert.equal(validateProject(JSON.parse(JSON.stringify(project))).id,project.id)
+  assert.throws(() => validateProject({...project,clips:[{...action,combat:{knight:'__proto__'}}]}))
+  const scene = buildProject(project,new Map([[source.id,source]]))
+  assert.ok(scene.markers?.some(event=>event.type==='marker' && event.time===.4))
+  const live = createRasterRenderer(scene)
+  const before = live.render(24).composite()
+  assert.ok(before.some(Boolean))
+  live.render(0)
+  assert.deepEqual(live.render(24).composite(),before)
+  const atlas = createAtlas(scene,{}, {...standardExport,count:360,scale:3,columns:12})
+  assert.ok(atlas.pages.length>1)
+  assert.equal(atlas.pages.at(-1)?.end,360)
+  assert.deepEqual(atlas.metadata.frames[atlas.pages[1].start].frame,{x:0,y:0,w:768,h:432})
+})

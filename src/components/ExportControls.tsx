@@ -1,23 +1,31 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Download } from 'lucide-react'
 import type { Effect } from '../effects/catalog.ts'
-import { exportModes, exportRates, frameCounts, renderSets, standardExport } from '../engine/export/options.ts'
+import { exportModes, exportRates, renderSets, standardExport } from '../engine/export/options.ts'
 import type { AtlasOptions } from '../engine/export/options.ts'
 import type { Presentation } from '../engine/program.ts'
-import { SelectField } from './SelectField.tsx'
+import { NumberField, SelectField } from './SelectField.tsx'
 
-interface Props { effect: Effect; presentation: Presentation; studio: boolean }
+interface Props { effect: Effect; presentation: Presentation; studio: boolean; options?: AtlasOptions; onOptionsChange?: (options: AtlasOptions) => void; fullSequence?: boolean; staticSprite?: boolean }
 
-export function ExportControls({ effect,presentation,studio }: Props) {
-  const [values,setValues]=useState(standardExport)
+export function ExportControls({ effect,presentation,studio,options,onOptionsChange,fullSequence,staticSprite }: Props) {
+  const [local,setValues]=useState(standardExport)
+  const values = options ?? local
+  const job = useRef<AbortController>(undefined)
+  const [progress,setProgress] = useState(0)
+  useEffect(() => () => job.current?.abort(),[])
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
-  const change=<K extends keyof AtlasOptions>(key:K,value:AtlasOptions[K])=>setValues(prev=>({...prev,[key]:value}))
-  async function save(){
-    setBusy(true);setError('')
+  const change=<K extends keyof AtlasOptions>(key:K,value:AtlasOptions[K])=>{ const next={...values,[key]:value}; if (onOptionsChange) onOptionsChange(next);else setValues(next) }
+  async function save(override?: Partial<AtlasOptions>){
+    if (job.current) return
+    const current = job.current = new AbortController()
+    setBusy(true);setError('');setProgress(0)
     try {
       const { exportAnimation }=await import('../engine/sprite-export.ts')
-      const file=await exportAnimation(effect,presentation,studio ? values : {...values,set:'combat',separated:false})
+      const requested = {...values,...override}
+      const file=await exportAnimation(effect,presentation,studio ? requested : {...requested,set:'combat',separated:false},{ signal:current.signal,progress:(done,total) => setProgress(Math.round(done/total*100)) })
+      current.signal.throwIfAborted()
       const url=URL.createObjectURL(file.data)
       const link=document.createElement('a')
       link.href=url
@@ -25,8 +33,8 @@ export function ExportControls({ effect,presentation,studio }: Props) {
       link.click()
       setTimeout(()=>URL.revokeObjectURL(url),2000)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Animation export failed.')
-    } finally { setBusy(false) }
+      if (!current.signal.aborted) setError(reason instanceof Error ? reason.message : 'Animation export failed.')
+    } finally { job.current = undefined;setBusy(false) }
   }
   return <details className="inspector-group">
     <summary>Sprite export</summary>
@@ -39,9 +47,8 @@ export function ExportControls({ effect,presentation,studio }: Props) {
         options={[[ 'source','Original' ],[ 'one-shot','One-shot' ],[ 'loop','Loop' ],[ 'ping-pong','Ping-pong' ]]} />
       <SelectField name="Export FPS" value={values.fps} onChange={next=>change('fps',Number(next))}
         options={exportRates.map(value=>[value,`${value} fps`])} />
-      {values.timing==='frames' && <SelectField name="Frames" value={values.count} onChange={next=>change('count',Number(next))}
-        options={frameCounts.map(value=>[value,String(value)])} />}
-      {values.timing==='custom' && <label>Seconds<input className="number-field" type="number" min=".05" max="20" step=".05"
+      {values.timing==='frames' && <NumberField name="Frames" value={values.count} min={1} max={12000} onChange={value => change('count',value)} />}
+      {values.timing==='custom' && <label>Seconds<input className="number-field" type="number" min=".05" max="3600" step=".05"
         value={values.seconds} onChange={event=>change('seconds',Number(event.target.value))} /></label>}
       {([
         ['columns','Atlas columns',1,240],['padding','Frame padding',0,64],['scale','Scale',1,6],
@@ -58,6 +65,9 @@ export function ExportControls({ effect,presentation,studio }: Props) {
       {studio && values.mode==='complete' && <label className="glow-field"><input type="checkbox" checked={values.separated} onChange={event=>change('separated',event.target.checked)} /> Include separate layer atlases</label>}
     </div>
     <button className="secondary-button" disabled={busy} onClick={()=>{void save()}}><Download size={15} />{busy?'Rendering sprites…':'Download'}</button>
+    {fullSequence && <button className="secondary-button" disabled={busy} onClick={() => { void save({timing:'native'}) }}>Export full duration</button>}
+    {staticSprite && <button className="secondary-button" disabled={busy} onClick={() => { void save({mode:'sheet',timing:'frames',count:1,background:null}) }}>Export static PNG</button>}
+    {busy && <div className="studio-actions"><progress aria-label="Export progress" max={100} value={progress} /><button className="secondary-button" onClick={() => job.current?.abort()}>Cancel export</button></div>}
     {error && <p role="alert">{error}</p>}
   </details>
 }

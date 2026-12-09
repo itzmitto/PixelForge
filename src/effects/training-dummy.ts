@@ -26,16 +26,19 @@ export interface Contact extends Hitstop {
   power: number
   kind: keyof typeof reactions
   ground?: boolean
+  stiffness?: number
+  recovery?: number
+  damping?: number
 }
 
 export function sampleDummy(time: number, contacts: readonly Contact[]) {
   let lean = 0, slide = 0, squash = 0, twist = 0, loose = 0, flash = 0
   let tint: string = '#fff2ce'
   for (const hit of contacts) {
-    const age = time - hit.time
+    const age = (time - hit.time)*(hit.recovery ?? 1)
     if (age < 0 || age > 1.65) continue
     const { recoil, frequency, damping, slide: travel } = reactions[hit.kind]
-    const spring = Math.exp(-age * damping) * Math.sin(age * frequency)
+    const spring = Math.exp(-age * damping*(hit.damping ?? 1)) * Math.sin(age * frequency*(hit.stiffness ?? 1))
     const [dx, dy] = hit.direction
     const height = clamp(-hit.at[1] / 30)
     lean += dx * spring * recoil * hit.power * (0.50 + height * 0.72) * 2.2
@@ -143,7 +146,7 @@ export function drawTrainingDummy(p: Painter, x: number, time: number, contacts:
   }
 
   for (const hit of contacts) {
-    const age = time - hit.time
+    const age = (time - hit.time)*(hit.recovery ?? 1)
     if (age < 0 || age > 0.62) continue
     const stain = (1 - age / 0.62) * Math.min(1, hit.power)
     if (hit.kind === 'fire') {

@@ -18,6 +18,7 @@ export interface Gear {
   element?: Affinity
   shapes: readonly Shape[]
   string?: readonly [Point, Point]
+  tuning?: WeaponTuning
   glint?: Point
 }
 
@@ -71,11 +72,77 @@ export function drawGear(p: Painter, gear: Gear, hand: Point, angle: number, opa
     for (const point of gear.string) stroke(p, at(point), nock, 0.54, '#e1c8b2', opacity)
   }
   for (const shape of gear.shapes) poly(p, shape.points.map(at), shape.color, opacity)
+  if (gear.element && gear.tuning?.enchant && gear.tuning.emissive!==0) {
+    const colors = { fire:'#ff8536',ice:'#a1f4ff',lightning:'#b2c4ff',shadow:'#d177ff',arcane:'#cc9bf5',holy:'#ffe7a0',poison:'#aff05f',earth:'#dfaa77' }
+    const color = ink(colors[gear.element])
+    const amount = (gear.tuning.emissive ?? 1)*opacity
+    const shape = gear.shapes.filter(shape=>shape.points.length>=3).slice(0,22)
+    for (const [i,face] of shape.entries()) {
+      const point = face.points[Math.floor(time*15+i)%face.points.length]
+      if (Math.abs(point[0])<2) continue
+      const [x,y] = at(point)
+      p.plot(Math.round(x),Math.round(y),color,amount*.62)
+      p.glow(x,y,3,3,color,amount*.28)
+    }
+  }
   if (gear.element && gear.glint) {
     const [x,y] = at(gear.glint)
     const color = ink(gear.shapes.at(-1)!.color)
     const pulse = 0.48 + 0.22 * Math.sin(time * 13)
     p.plot(Math.round(x), Math.round(y), color, opacity)
-    p.glow(x, y, 4, 4, color, pulse * opacity)
+    p.glow(x, y, 4, 4, color, pulse * opacity * (gear.tuning?.emissive ?? 1))
   }
+}
+
+export const weaponTuning = { length:1,width:1,handle:1,guard:1,curvature:0,weight:1,emissive:1,trailWidth:1,trailLife:1 }
+export interface WeaponTuning extends Partial<typeof weaponTuning> {
+  metal?: string
+  gripColor?: string
+  gem?: string
+  outline?: string
+  highlight?: string
+  trailColor?: string
+  enchant?: Affinity | 'none'
+  profile?: 'original' | 'pointed' | 'broad'
+  guardStyle?: 'original' | 'swept' | 'straight'
+  pommel?: 'original' | 'knob' | 'spike'
+}
+const tuned = new WeakMap<Gear,WeakMap<WeaponTuning,Gear>>()
+
+export function customizeGear(gear: Gear,tuning: WeaponTuning): Gear {
+  let variants = tuned.get(gear)
+  if (!variants) { variants = new WeakMap();tuned.set(gear,variants) }
+  const cached = variants.get(tuning)
+  if (cached) return cached
+  const { length,width,handle,guard,curvature,weight } = { ...weaponTuning,...tuning }
+  const cutting = ['blade','dual','thrust','heavy'].includes(gear.grip)
+  const point = ([x,y]: Point): Point => {
+    const u = Math.max(0,x)/Math.max(1,gear.length)
+    const profile = tuning.profile==='pointed' ? 1-u*.48 : tuning.profile==='broad' ? 1+u*.36 : 1
+    const cross = cutting && Math.abs(x)<4 && Math.abs(y)>2
+    return [x*(x<0 ? handle : length),y*width*(cross ? guard : 1)*profile+(cross && tuning.guardStyle==='swept' ? Math.abs(y)*.29 : 0)+(cutting ? curvature*u*u : 0)]
+  }
+  const shapes: Shape[] = gear.shapes.map(shape => {
+    const grip = shape.points.every(([x,y]) => x<5 && Math.abs(y)<3)
+    const [r,g,b] = ink(shape.color)
+    const brightness = (r+g+b)/3
+    const isGem = gear.glint && shape.points.every(([x,y]) => Math.hypot(x-gear.glint![0],y-gear.glint![1])<8)
+    const color = isGem && tuning.gem || grip && tuning.gripColor || brightness<58 && tuning.outline || brightness>170 && tuning.highlight || (!grip && tuning.metal)
+    const strength = .42+brightness/255*.63
+    const shade = color && !grip && color!==tuning.highlight && color!==tuning.outline
+      ? '#'+ink(color).slice(0,3).map(channel => Math.round(channel*strength).toString(16).padStart(2,'0')).join('') : color
+    return { points:shape.points.map(p => point(tuning.guardStyle==='straight' && cutting && Math.abs(p[0])<4 && Math.abs(p[1])>2 ? [0,p[1]] : p)), color:shade || shape.color }
+  })
+  const rear = gear.rear*handle
+  if (tuning.pommel && tuning.pommel!=='original' && gear.grip!=='bow' && gear.grip!=='shield') {
+    const x = Math.min(-4,...shapes.flatMap(shape => shape.points.map(([x]) => x)))
+    const material = tuning.metal ? [tuning.outline ?? steel[0],steel[1],tuning.metal,tuning.highlight ?? steel[3]] as const : steel
+    shapes.push(...(tuning.pommel==='knob' ? gem(x,0,2.4,material) : bevel(material,[x-4,0],[x+1,-2],[x+1,2])))
+  }
+  const result = { ...gear, length:gear.length*length, rear, weight:gear.weight*weight, shapes,
+    contact:point(gear.contact ?? [gear.length,0]), string:gear.string && ([point(gear.string[0]),point(gear.string[1])] as const),
+    glint:gear.glint && point(gear.glint), element:tuning.enchant==='none' ? undefined : tuning.enchant ?? gear.element,
+    tuning }
+  variants.set(tuning,result)
+  return result
 }

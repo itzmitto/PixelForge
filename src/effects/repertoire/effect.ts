@@ -1,6 +1,6 @@
 import type { AuthoredEffect, Category } from '../catalog.ts'
 import type { Action, Melee } from '../../engine/combat/timeline.ts'
-import { actionOrigin, actionSize, prepareScene, statusPalette } from '../../engine/combat/scene.ts'
+import { actionOrigin, actionSize, describeScene, prepareScene, stageGeometry, statusPalette } from '../../engine/combat/scene.ts'
 import type { Presentation } from '../../engine/program.ts'
 import { FPS } from '../../engine/pixels.ts'
 import { animations } from '../../characters/animations/catalog.ts'
@@ -9,16 +9,17 @@ import type { Spell } from './types.ts'
 
 function define(action: Action, metadata: Pick<AuthoredEffect,'id'|'name'|'description'|'category'>, tags: readonly Category[], poster: number): AuthoredEffect {
   const defaultSeed = [...metadata.id].reduce((n,c)=>Math.imul(n,31)+c.charCodeAt(0),143) >>> 0
-  const scene = prepareScene(action,undefined,defaultSeed)
-  const scenes = new WeakMap<Presentation, typeof scene>()
+  const scene = describeScene(action)
+  let original: ReturnType<typeof prepareScene> | undefined
+  const scenes = new WeakMap<Presentation, ReturnType<typeof prepareScene>>()
   const frames = Math.ceil(scene.duration*FPS)
   return {
     ...metadata,tags,frames,poster:Math.round((frames-1)*poster),seed:defaultSeed,span:2,
     origin:actionOrigin,size:actionSize,palette:statusPalette[scene.status],loop:scene.loop,characters:true,combat:action,
-    cameraShake: phase=>scene.shake(phase*scene.duration),
+    cameraShake: phase=>(original ??= prepareScene(action,undefined,defaultSeed)).shake(phase*scene.duration),
     program: { draw(p, phase, layer, c, seed, view) {
       const changed = view.combat || seed !== defaultSeed
-      let active = changed ? scenes.get(view) : scene
+      let active = changed ? scenes.get(view) : (original ??= prepareScene(action,undefined,defaultSeed))
       if (!active) {
         active=prepareScene(action,view.combat,view.combat?.seed ?? seed)
         scenes.set(view,active)
@@ -50,9 +51,9 @@ export function configureCombatEffect(effect: AuthoredEffect, settings: import('
   const fps = Math.max(FPS,settings.poseRate)
   const frames = Math.ceil(scene.duration*fps)
   const configured: AuthoredEffect = {
-    ...effect, frames, fps, palette:settings.element === 'original' ? effect.palette : statusPalette[scene.status], poster: Math.min(frames-1,Math.round(effect.poster/effect.frames*frames)),loop:scene.loop,
+    ...effect, ...stageGeometry(settings), frames, fps, palette:settings.element === 'original' ? effect.palette : statusPalette[scene.status], poster: Math.min(frames-1,Math.round(effect.poster/effect.frames*frames)),loop:scene.loop,
     cameraShake: phase=>scene.shake(phase*frames/fps),
-    program: { draw(p, phase, layer, c, _seed, view) { scene.draw(p,phase*frames/fps,layer,c,view.characters ?? true,view.poseBlend) } },
+    program: { draw(p, phase, layer, c, _seed, view) { scene.draw(p,phase*frames/fps,layer,c,view.characters ?? true,view.poseBlend,view.debug) } },
   }
   return { effect:configured, scene }
 }

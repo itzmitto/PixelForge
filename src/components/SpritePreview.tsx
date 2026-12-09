@@ -1,3 +1,4 @@
+import { Intent, preloadEffect } from '../engine/preload.ts'
 import { memo, useEffect, useRef } from 'react'
 import { animateWhileVisible, PlaybackPriority } from '../engine/playback.ts'
 import { acquirePreview, spriteFrameAt } from '../engine/preview-sprites.ts'
@@ -96,7 +97,7 @@ export const SpritePreview = memo(function SpritePreview({ effect, animate, sett
     },null,240)
     const stopVisible=watchViewport(parent,inRange=>{
       visible=inRange
-      if (visible) draw(0)
+      if (visible) { draw(0); if (controls.current.animate || featured) preloadEffect(effect,Intent.visible) }
     })
     const enter=()=>{hover=true;preload();syncClock()}
     const leave=()=>queueMicrotask(()=>{hover=trigger.matches(':hover,:focus-within');if(near)syncClock()})

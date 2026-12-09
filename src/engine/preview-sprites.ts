@@ -6,24 +6,36 @@ interface Sprite {
   poster: number
 }
 
-type Entry = { refs: number; bytes: number; request: Promise<Sprite>; sprite?: Sprite; expires?: number }
+type Entry = { refs: number; bytes: number; request: Promise<Sprite>; sprite?: Sprite; expires?: number; priority: number; controller: AbortController }
 const assets = new Map<string,Entry>()
-const jobs: (()=>void)[] = []
+const jobs: { entry: Entry; start: () => void }[] = []
 let pending = 0
 let memory = 0
 const maxBytes = 32 * 1024 * 1024
 const idleEntries = 48
 
 function drain() {
-  while (pending < 3 && jobs.length) jobs.shift()!()
+  while (pending < 4 && jobs.length) {
+    jobs.sort((a,b) => b.entry.priority-a.entry.priority)
+    if (pending >= 3 && jobs[0].entry.priority < 4) break
+    jobs.shift()!.start()
+  }
 }
 
-function queued<T>(job: () => Promise<T>) {
-  return new Promise<T>((resolve,reject)=>{
-    jobs.push(()=>{
+function queued<T>(entry: Entry, job: () => Promise<T>) {
+  return new Promise<T>((resolve,reject) => {
+    const start = () => {
+      entry.controller.signal.removeEventListener('abort',cancel)
       pending++
-      void Promise.resolve().then(job).then(resolve,reject).finally(()=>{pending--;drain()})
-    })
+      void Promise.resolve().then(job).then(resolve,reject).finally(() => { pending--; drain() })
+    }
+    function cancel() {
+      const index = jobs.findIndex(job => job.entry === entry)
+      if (index >= 0) jobs.splice(index,1)
+      reject(entry.controller.signal.reason)
+    }
+    jobs.push({ entry, start })
+    entry.controller.signal.addEventListener('abort',cancel,{once:true})
     queueMicrotask(drain)
   })
 }
@@ -42,9 +54,9 @@ function evict() {
   }
 }
 
-async function load(path: string): Promise<Sprite> {
+async function load(path: string, signal: AbortSignal): Promise<Sprite> {
   const base=new URL(path,document.baseURI).href
-  const responses=await Promise.all([fetch(base+'.json'),fetch(base+'.png')])
+  const responses=await Promise.all([fetch(base+'.json',{signal}),fetch(base+'.png',{signal})])
   if (responses.some(response=>!response.ok)) throw new Error('Preview unavailable')
   const [metadata,png]=await Promise.all([responses[0].json(),responses[1].blob()])
   if (!Array.isArray(metadata.frames)||!metadata.frames.length||metadata.frames.length>144) throw new Error('Invalid preview frames')
@@ -71,26 +83,36 @@ async function load(path: string): Promise<Sprite> {
   return {image,frames,duration:end,poster:Number.isInteger(poster)&&poster>=0&&poster<frames.length?poster:0}
 }
 
-export function acquirePreview(path: string) {
+export function previewStats() { return { bytes: memory, entries: assets.size, queued: jobs.length } }
+export function getPreview(path: string) { return assets.get(path)?.sprite }
+
+export function acquirePreview(path: string, priority = 0) {
   let entry=assets.get(path)
-  if (entry?.expires && entry.expires<=Date.now() && !entry.refs) {
+  if (entry && (entry.controller.signal.aborted || entry.expires && (entry.expires<=Date.now() || priority>=4) && !entry.refs)) {
     remove(path,entry)
     entry=undefined
   }
   if (!entry) {
-    const asset: Entry={refs:0,bytes:0,request:queued(()=>{
-      if (!asset.refs) throw new Error('Preview moved out of range')
-      return load(path)
-    })}
-    asset.request=asset.request.then(sprite=>{
+    const controller = new AbortController()
+    const asset: Entry = { refs: 0, bytes: 0, priority, controller, request: Promise.resolve(undefined!) }
+    asset.request=queued(asset,() => {
+      controller.signal.throwIfAborted()
+      return load(path,controller.signal)
+    }).then(sprite=>{
+      if (controller.signal.aborted) {
+        if (!(sprite.image instanceof HTMLImageElement)) sprite.image.close()
+        controller.signal.throwIfAborted()
+      }
       asset.sprite=sprite
       asset.bytes=sprite.image.width*sprite.image.height*4
       memory+=asset.bytes
       evict()
       return sprite
-    },error=>{
-      if (!asset.refs) assets.delete(path)
-      else asset.expires=Date.now()+15000
+    }).catch(error=>{
+      if (assets.get(path)===asset) {
+        if (!asset.refs) assets.delete(path)
+        else asset.expires=Date.now()+15000
+      }
       evict()
       throw error
     })
@@ -100,10 +122,16 @@ export function acquirePreview(path: string) {
   assets.delete(path)
   assets.set(path,asset)
   asset.refs++
+  asset.priority = Math.max(asset.priority,priority)
+  queueMicrotask(drain)
+  let released = false
   return {
     ready:asset.request,
     release() {
+      if (released) return
+      released = true
       asset.refs--
+      if (!asset.refs && !asset.sprite && !asset.expires) asset.controller.abort()
       evict()
     },
   }

@@ -7,6 +7,11 @@ export interface Armor {
   helmet: 'closed' | 'crest' | 'crown' | 'horns' | 'halo' | 'spire' | 'antlers' | 'hood'
   shoulder: number
   cape: number
+  chest?: number
+  gauntlets?: number
+  boots?: number
+  belt?: string
+  visorLight?: number
 }
 
 export const knights = {

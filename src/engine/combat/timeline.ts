@@ -10,7 +10,7 @@ import type { Gear } from '../../weapons/geometry.ts'
 
 export const poseRates = [12,15,24,30,60] as const
 export type PoseRate = typeof poseRates[number]
-export const sceneLayers = ['ground','back','character','weapon','target','front','light'] as const
+export const sceneLayers = ['ground','back','character','weapon','target','front','light','trail'] as const
 export type SceneLayer = typeof sceneLayers[number]
 
 export interface Melee {

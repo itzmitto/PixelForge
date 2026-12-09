@@ -1,3 +1,5 @@
+import { memo } from 'react'
+import { Intent, preloadEffect } from '../engine/preload.ts'
 import { Heart, Play, SearchX } from 'lucide-react'
 import { descriptions, duration, elements } from '../effects/taxonomy.ts'
 import { featuredPreview as featured, library } from '../effects/library.ts'
@@ -15,7 +17,7 @@ export function Feature({ animate, onOpen, settings }: { animate: boolean; onOpe
         <h1 id="feature-title">Effects <em>Library.</em></h1>
         <p className="feature-description">{descriptions['All Effects']}</p>
       </div>
-      <button className="feature-stage" onClick={() => onOpen(featured)} aria-label={'Preview ' + featured.name}>
+      <button className="feature-stage" onPointerEnter={() => preloadEffect(featured, Intent.focus)} onFocus={() => preloadEffect(featured, Intent.focus)} onPointerDown={() => preloadEffect(featured, Intent.press)} onClick={() => onOpen(featured)} aria-label={'Preview ' + featured.name}>
         <span className="feature-effect-copy">
           <span className="eyebrow">FEATURED SPELL</span>
           <strong>{featured.name}</strong>
@@ -40,9 +42,10 @@ interface GalleryProps {
   onOpen: (effect: LibraryEntry) => void
   onFavorite: (id: string) => void
   onReset: () => void
+  selected?: string
 }
 
-export function Gallery({ category, title, shown, favorites, animate, settings, onlyFavorites, search, onOpen, onFavorite, onReset }: GalleryProps) {
+export const Gallery = memo(function Gallery({ category, title, shown, favorites, animate, settings, onlyFavorites, search, onOpen, onFavorite, onReset, selected }: GalleryProps) {
   const overview = !onlyFavorites && !search && category === 'All Effects'
   const groups = overview ? elements.map(element => ({
     title: element, description: descriptions[element], effects: shown.filter(effect => effect.category === element),
@@ -66,8 +69,8 @@ export function Gallery({ category, title, shown, favorites, animate, settings, 
               const Icon = categoryIcons[effect.category]
               const saved = favorites.has(effect.id)
               return (
-                <article className="effect-card" data-span={effect.span} data-effect={effect.id} key={effect.id}>
-                  <button className="card-open" aria-label={'Inspect ' + effect.name} onClick={() => onOpen(effect)}>
+                <article className="effect-card" data-span={effect.span} data-effect={effect.id} key={effect.id} data-selected={selected === effect.id || undefined}>
+                  <button className="card-open" aria-label={'Inspect ' + effect.name} aria-current={selected === effect.id || undefined} onPointerEnter={() => preloadEffect(effect, Intent.focus)} onFocus={() => preloadEffect(effect, Intent.focus)} onPointerDown={() => preloadEffect(effect, Intent.press)} onClick={() => onOpen(effect)}>
                     <div className="card-stage" data-combat={effect.category === 'Moves' || undefined} style={effect.category === 'Moves' && effect.origin ? {
                       '--canvas-height-ratio': effect.size[1]/effect.size[0],
                       '--ground-offset': effect.origin[1]/effect.size[1]-.5,
@@ -81,7 +84,7 @@ export function Gallery({ category, title, shown, favorites, animate, settings, 
                       <span className="card-time mono" title={effect.loop ? duration(effect) + ' per loop' : undefined}>{effect.loop ? 'Loop' : duration(effect)}</span>
                     </div>
                   </button>
-                  <button className="favorite-button" title={saved ? 'Remove from favorites' : 'Add to favorites'} aria-label={'Favorite ' + effect.name} aria-pressed={saved} onClick={() => onFavorite(effect.id)}><Heart size={15} fill={saved ? 'currentColor' : 'none'} /></button>
+                  <button className="favorite-button" title={saved ? 'Remove from favorites' : 'Add to favorites'} aria-label={'Favorite ' + effect.name} aria-pressed={saved} onClick={() => { if (!saved) preloadEffect(effect, Intent.focus); onFavorite(effect.id) }}><Heart size={15} fill={saved ? 'currentColor' : 'none'} /></button>
                 </article>
               )
             })}
@@ -97,4 +100,4 @@ export function Gallery({ category, title, shown, favorites, animate, settings, 
       </section>
     )
   })
-}
+})

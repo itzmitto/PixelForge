@@ -141,7 +141,7 @@ class KnightRaster {
         if (material === 'helm') {
           const face = u + turn * 0.36
           if (v > -0.22 && v < 0.12 && face > -0.24 && d < 0.95) color = visor
-          if (v > -0.17 && v < 0.03 && face > 0.32 && face < 0.63) color = armor ? ink(armor.visor) : eye
+          if (v > -0.17 && v < 0.03 && face > 0.32 && face < 0.63) color = armor ? ink(armor.visorLight===0 ? '#172532' : armor.visor) : eye
           if (v > 0.29 && face > 0.36 && d < 0.82 && (y & 1) === 0) color = vent
           if (v < -0.51 && Math.abs(face + 0.22) < 0.43 && d < 0.86) tone = 4
         } else if (material === 'plate') {
@@ -203,13 +203,13 @@ export function renderKnight(p: Painter, pose: Pose, time: number, opacity: numb
     r.bone(leg.start, leg.joint, 2.85, material)
     r.volume(leg.joint, 2.55, 2.4, 2.45, tilt, material, true)
     r.bone(leg.joint, leg.end, 2.05, material)
-    r.volume(feet[i], 3.7, 1.25, 1.95, roll, 'boot', true)
+    r.volume(feet[i], 3.7*(armor?.boots ?? 1), 1.25, 1.95, roll, 'boot', true)
   }
   r.bone(pelvis, spine, 4.2, 'soot')
   r.volume(add3(pelvis, [0, -0.6, 0]), 5.65, 3.65, 4, tilt * 0.38, 'soot', true, hipTurn)
   r.volume(add3(pelvis, [0.2, -1.35, 3]), 5.9, 1.25, 1.75, tilt * 0.4, 'leather', true, hipTurn)
   r.volume(add3(pelvis, [1.1, -1.2, 4.9]), 1.65, 1.15, 0.85, tilt * 0.4, 'brass', true)
-  r.volume(add3(spine, [0, 1.55, 0.5]), 5.55 + Math.abs(Math.sin(turn)) * 1.5, 6.7, 4.25, tilt, 'plate', true, turn)
+  r.volume(add3(spine, [0, 1.55, 0.5]), (5.55 + Math.abs(Math.sin(turn)) * 1.5)*(armor?.chest ?? 1), 6.7, 4.25, tilt, 'plate', true, turn)
   r.bone(spine, neck, 2.8, 'soot')
   r.volume(add3(neck, [-0.25, 1, 1.6]), 4.15, 1.55, 3.5, tilt, 'cloth', true)
   r.volume(add3(head, [0.8, 2.15, 0.55]), 4.9, 3.35, 3.6, nod, 'helm', true, turn * 0.42)
@@ -240,7 +240,12 @@ export function renderKnight(p: Painter, pose: Pose, time: number, opacity: numb
     r.volume(add3(arm.start, [-0.65, 1.25, 1.5]), 2.7, 1.05, 2.2, tilt - 0.32, 'brass', true)
     r.volume(arm.joint, 2.1, 2.05, 1.9, 0, 'soot')
     r.bone(arm.joint, arm.end, 1.98, material)
-    r.volume(arm.end, 1.95, 1.8, 1.95, 0, material, true)
+    r.volume(arm.end, 1.95*(armor?.gauntlets ?? 1), 1.8, 1.95, 0, material, true)
   }
+  if (armor?.belt) {
+    const [x,y] = pelvis
+    p.line([root+x-4,y],[root+x+4,y],armor.belt,1)
+  }
+  if (armor?.visorLight) p.glow(root+head[0]+2,head[1]+2,4,2,ink(armor.visor),armor.visorLight*.25*opacity)
   r.render(p, root, opacity, [{ grip: arms[1].end, draw: offhand }, { grip: arms[0].end, draw: weapon }], armor, body)
 }

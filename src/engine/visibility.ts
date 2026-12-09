@@ -59,3 +59,16 @@ export function watchDocument(listener: ()=>void) {
     if (!pageListeners.size) document.removeEventListener('visibilitychange',pageChanged)
   }
 }
+
+export function visibilityStats() {
+  let visible = 0, offscreen = 0
+  for (const profile of groups.values()) {
+    const group = profile.get(0)
+    if (!group) continue
+    for (const element of group.listeners.keys()) {
+      if (group.states.get(element)) visible++
+      else offscreen++
+    }
+  }
+  return { visible,offscreen }
+}

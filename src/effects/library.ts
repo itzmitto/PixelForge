@@ -18,20 +18,34 @@ export interface LibraryEntry extends Omit<EffectMetadata,'palette'> {
 
 export const library: readonly LibraryEntry[] = entries
 export const featuredPreview = library[1]
-export const findEntry = (id: string) => library.find(effect=>effect.id===canonicalEffectId(id))
+export const findEntry = (id: string) => byId.get(canonicalEffectId(id))
 const searchText = library.map(effect=>[effect.name,effect.category,effect.subcategory,...effect.tags,effect.description].join(' ').toLowerCase())
-const loading = new Map<string,Promise<Effect>>()
+const byId = new Map(library.map(entry => [entry.id, entry]))
+const loading = new Map<string, Promise<Effect>>()
+const warm = new Map<string, Effect>()
+let hits = 0, misses = 0
+
+export function getEffect(entry: LibraryEntry) { return warm.get(entry.id) }
+export function effectCacheStats() { return { hits, misses, entries: warm.size } }
 
 export function loadEffect(entry: LibraryEntry) {
-  let promise=loading.get(entry.id)
-  if (!promise) {
-    promise=entry.load().catch(error=>{
-      loading.delete(entry.id)
-      throw error
-    })
-    loading.set(entry.id,promise)
+  const cached = warm.get(entry.id)
+  if (cached) {
+    hits++
+    warm.delete(entry.id)
+    warm.set(entry.id, cached)
+    return Promise.resolve(cached)
   }
-  return promise
+  const pending = loading.get(entry.id)
+  if (pending) { hits++; return pending }
+  misses++
+  const request = entry.load().then(effect => {
+    warm.set(entry.id, effect)
+    if (warm.size > 48) warm.delete(warm.keys().next().value!)
+    return effect
+  }).finally(() => loading.delete(entry.id))
+  loading.set(entry.id, request)
+  return request
 }
 
 export function searchLibrary(category: Filter, query: string, favorites?: ReadonlySet<string>) {

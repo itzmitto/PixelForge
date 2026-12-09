@@ -3,14 +3,20 @@ import { Download, Flame, Grid2X2, Heart, Moon, Pause, Play, Search, SlidersHori
 import { Feature, Gallery } from './components/Gallery.tsx'
 import { PerformanceSettings } from './components/PerformanceSettings.tsx'
 import { configurePreviewBudget } from './engine/playback.ts'
-import { library, featuredPreview as featured, loadEffect, searchLibrary } from './effects/library.ts'
+import { library, findEntry, featuredPreview as featured, searchLibrary } from './effects/library.ts'
 import type { LibraryEntry } from './effects/library.ts'
 import { categoryIcons } from './components/icons.ts'
 import { elements, matchesCategory, tags } from './effects/taxonomy.ts'
 import type { Filter } from './effects/taxonomy.ts'
 import { performanceModes, usePreferences, useReducedMotion } from './state.ts'
 
-const Inspector = lazy(()=>import('./components/Inspector.tsx').then(module=>({default:module.Inspector})))
+import { Inspector } from './components/Inspector.tsx'
+import { clearSpeculation, Intent, loadSelection, preloadEffect, warmSelection } from './engine/preload.ts'
+import { selectionMilestone, startSelection } from './engine/diagnostics.ts'
+import type { Effect } from './effects/catalog.ts'
+import type { configureCombatEffect } from './effects/repertoire/effect.ts'
+
+const ProjectStudio = lazy(() => import('./editor/ProjectStudio.tsx'))
 
 const filters = ['All Effects', ...elements, ...tags] as const
 const counts = Object.fromEntries(filters.map(filter => [filter, library.filter(effect => matchesCategory(effect, filter)).length]))
@@ -24,6 +30,11 @@ export function App() {
   const [sort,setSort] = useState('catalog')
   const [selected, setSelected] = useState<LibraryEntry | null>(null)
   const lastEffect = useRef(featured)
+  const generation = useRef(0)
+  const selection = useRef<AbortController>(undefined)
+  const selectedRef = useRef<LibraryEntry | null>(null)
+  const [studio, setStudio] = useState(false)
+  const [loaded, setLoaded] = useState<{ id: string; effect?: Effect; configure?: typeof configureCombatEffect; error?: string }>()
   const search = useRef<HTMLInputElement>(null)
   const [motionOverride,setMotionOverride] = useState(false)
   const live = gallery.animate && (!reducedMotion || motionOverride)
@@ -48,6 +59,13 @@ export function App() {
     return () => window.removeEventListener('keydown', focusSearch)
   }, [])
 
+  useEffect(() => {
+    clearSpeculation()
+    const index = selected ? filtered.indexOf(selected) : -1
+    const candidates = index >= 0 ? [filtered[index-1],filtered[index+1]] : filtered.slice(0,2)
+    for (const effect of candidates) if (effect) preloadEffect(effect,Intent.related)
+  },[filtered,selected])
+
   function chooseCategory(filter: Filter) {
     setCategory(filter)
     window.scrollTo(0, 0)
@@ -60,10 +78,43 @@ export function App() {
   }
 
   const openEffect = useCallback((effect: LibraryEntry) => {
-    void loadEffect(effect).catch(()=>{})
+    const current = ++generation.current
+    selection.current?.abort()
+    const request = selection.current = new AbortController()
+    startSelection(effect.id)
     lastEffect.current = effect
+    selectedRef.current = effect
     setSelected(effect)
+    const cached = warmSelection(effect)
+    setLoaded(cached ? { id:effect.id,...cached } : undefined)
+    void loadSelection(effect,request.signal).then(([ready,editor]) => {
+      if (generation.current!==current) return
+      selectionMilestone(effect.id,'prepared')
+      setLoaded({ id:effect.id, effect:ready, configure:editor?.configureCombatEffect })
+    },error => {
+      if (generation.current===current) setLoaded({ id:effect.id, error:error instanceof Error ? error.message : 'Unable to load effect' })
+    })
   },[])
+
+  const closeEffect = useCallback(() => {
+    generation.current++
+    selection.current?.abort()
+    selectedRef.current = null
+    setSelected(null)
+    setLoaded(undefined)
+  },[])
+  const toggleSaved = useCallback((id: string) => {
+    const entry = findEntry(id)
+    if (entry && !favorites.has(id)) preloadEffect(entry,Intent.focus)
+    toggleFavorite(id)
+  },[favorites,toggleFavorite])
+  function selectAdjacent(offset: number) {
+    const current = selectedRef.current
+    if (!current) return
+    const list = filtered.includes(current) ? filtered : library
+    const next = list[(list.indexOf(current)+offset+list.length)%list.length]
+    if (next) openEffect(next)
+  }
 
   return (
     <>
@@ -78,6 +129,7 @@ export function App() {
             <button aria-current={!onlyFavorites && !selected ? 'page' : undefined} onClick={() => browse()}><Grid2X2 size={15} /><span>Effects Library</span></button>
             <button aria-haspopup="dialog" aria-current={selected ? 'page' : undefined} onClick={() => openEffect(lastEffect.current)}><SlidersHorizontal size={15} /><span>Editor</span></button>
             <button aria-haspopup="dialog" onClick={() => openEffect(lastEffect.current)}><Download size={15} /><span>Sprite Export</span></button>
+            <button aria-haspopup="dialog" onClick={() => setStudio(true)}><SlidersHorizontal size={15} /><span>Combat Studio</span></button>
             <button aria-current={onlyFavorites && !selected ? 'page' : undefined} onClick={() => browse(true)}><Heart size={15} /><span>Favorites</span>{favorites.size > 0 && <small className="favorite-count mono">{favorites.size}</small>}</button>
           </nav>
           <div className="top-tools flex items-center">
@@ -99,15 +151,17 @@ export function App() {
       </header>
 
       <main className="main" id="main">
-        {!onlyFavorites && !searching && category === 'All Effects' && <Feature settings={gallery} animate={live && !selected} onOpen={openEffect} />}
+        {!onlyFavorites && !searching && category === 'All Effects' && <Feature settings={gallery} animate={live && !selected && !studio} onOpen={openEffect} />}
         <div className="library-toolbar">
           <button className="live-button mono" aria-pressed={live} onClick={() => {setMotionOverride(!live);setGallery({...gallery,animate:!live})}}>{live ? <Pause size={13} /> : <Play size={13} />}<span>{live ? 'Live previews' : 'Previews paused'}</span></button>
           <PerformanceSettings settings={gallery} change={setGallery} sort={sort} setSort={setSort} />
         </div>
-        <Gallery settings={gallery} category={category} title={onlyFavorites ? 'Favorites' : searching ? 'Search results' : category} shown={filtered} favorites={favorites} animate={live && !selected} onlyFavorites={onlyFavorites} search={searching} onOpen={openEffect} onFavorite={toggleFavorite} onReset={() => browse()} />
+        <Gallery settings={gallery} category={category} title={onlyFavorites ? 'Favorites' : searching ? 'Search results' : category} shown={filtered} favorites={favorites} animate={live && !selected && !studio} onlyFavorites={onlyFavorites} search={searching} onOpen={openEffect} onFavorite={toggleSaved} selected={selected?.id} onReset={() => browse()} />
         <footer className="main-footer mono">PixelForge <span aria-hidden="true">/</span> {library.length} procedural effects</footer>
       </main>
-      {selected && <Suspense fallback={<div className="editor-loading" role="status">Opening editor…</div>}><Inspector entry={selected} favorite={favorites.has(selected.id)} reducedMotion={reducedMotion} onSelect={openEffect} onClose={() => setSelected(null)} onFavorite={() => toggleFavorite(selected.id)} /></Suspense>}
+      {selected && <Inspector entry={selected} effect={loaded?.id===selected.id ? loaded.effect : undefined} configure={loaded?.configure} error={loaded?.error}
+        favorite={favorites.has(selected.id)} reducedMotion={reducedMotion} onSelect={openEffect} onClose={closeEffect} onAdjacent={selectAdjacent} onFavorite={() => toggleSaved(selected.id)} />}
+      {studio && <Suspense fallback={<div className="editor-loading" role="status">Opening Combat Studio…</div>}><ProjectStudio initial={lastEffect.current.id} reducedMotion={reducedMotion} onClose={() => setStudio(false)} /></Suspense>}
     </>
   )
 }

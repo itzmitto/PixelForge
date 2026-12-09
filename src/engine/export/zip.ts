@@ -4,12 +4,13 @@ const crcTable = Uint32Array.from({ length: 256 }, (_, n) => {
   return n
 })
 
-export async function zip(entries: readonly Entry[]) {
+export async function zip(entries: readonly Entry[],signal?: AbortSignal) {
   const chunks: BlobPart[] = [], directory: Uint8Array<ArrayBuffer>[] = []
   const encoder = new TextEncoder()
   let offset = 0, directorySize = 0
   if (entries.length > 65535) throw new RangeError('Too many files for a ZIP archive')
   for (const { name, data } of entries) {
+    signal?.throwIfAborted()
     const filename = encoder.encode(name), length = data.size
     if (filename.length > 65535 || offset + length + filename.length + 30 > 0xffffffff) throw new RangeError('ZIP exceeds the classic ZIP size limit')
     let crc = 0xffffffff
@@ -30,6 +31,7 @@ export async function zip(entries: readonly Entry[]) {
     directorySize += index.length
   }
   if (offset+directorySize+22 > 0xffffffff) throw new RangeError('ZIP exceeds the classic ZIP size limit')
+  signal?.throwIfAborted()
   const end = new Uint8Array(22), record = new DataView(end.buffer)
   record.setUint32(0, 0x06054b50, true)
   record.setUint16(8, entries.length, true); record.setUint16(10, entries.length, true)

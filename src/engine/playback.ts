@@ -13,6 +13,7 @@ interface PreviewOptions {
   fps?: number
   priority?: PlaybackPriority
   root?: Element | Document | null
+  enabled?: boolean
   onVisibility?: (visible: boolean) => void
 }
 interface Playback {
@@ -22,6 +23,7 @@ interface Playback {
   time: number
   due: number
   visible: boolean
+  enabled: boolean
 }
 
 const active = [new Set<Playback>(),new Set<Playback>(),new Set<Playback>()]
@@ -29,6 +31,10 @@ let subscriptions = 0
 let request = 0
 let budget = 8
 let galleryLimit = 12
+
+export function playbackStats() {
+  return { active: active.reduce((sum,queue) => sum+queue.size,0), subscriptions }
+}
 
 export function configurePreviewBudget(limit: number, milliseconds: number) {
   galleryLimit = limit
@@ -71,24 +77,31 @@ function tick(now: number) {
 }
 
 export function animateWhileVisible(element: HTMLElement, draw: Tick, options: PreviewOptions = {}) {
-  const job: Playback = { draw,time:0,due:0,visible:false,fps:options.fps ?? 60,priority:options.priority ?? PlaybackPriority.Editor }
+  const job: Playback = { draw,time:0,due:0,visible:false,enabled:options.enabled ?? true,fps:options.fps ?? 60,priority:options.priority ?? PlaybackPriority.Editor }
+  function update() {
+    if (job.visible && job.enabled) active[job.priority].add(job)
+    else active[job.priority].delete(job)
+    sync()
+  }
   const stop = watchViewport(element, visible=>{
     job.visible = visible
     job.time = job.due = 0
-    if (visible) {
-      active[job.priority].add(job)
-
-    } else active[job.priority].delete(job)
+    update()
     options.onVisibility?.(visible)
-    sync()
   },options.root)
   if (!subscriptions++) document.addEventListener('visibilitychange',sync)
   return {
+    enable(value: boolean) {
+      if (job.enabled === value) return
+      job.enabled = value
+      job.time = job.due = 0
+      update()
+    },
     priority(next: PlaybackPriority, fps: number) {
       if (job.priority !== next) {
         active[job.priority].delete(job)
         job.priority = next
-        if (job.visible) active[next].add(job)
+        update()
       }
       if (job.fps!==fps) job.due=0
       job.fps = fps

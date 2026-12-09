@@ -1,19 +1,26 @@
-import { useEffect, useImperativeHandle, useRef } from 'react'
+import { useImperativeHandle, useLayoutEffect, useRef } from 'react'
 import type { CSSProperties, RefObject } from 'react'
-import { watchDocument, watchViewport } from '../engine/visibility.ts'
-import { animateWhileVisible, frameAt } from '../engine/playback.ts'
+import { watchDocument } from '../engine/visibility.ts'
+import { animateWhileVisible, frameAt, PlaybackPriority } from '../engine/playback.ts'
 import { FPS, renderFrame } from '../engine/pixels.ts'
-import type { Palette } from '../engine/pixels.ts'
+import type { Palette, Point, Resolution } from '../engine/pixels.ts'
+import { applyAppearance } from '../engine/appearance.ts'
+import { Painter, Raster } from '../engine/painter.ts'
 import { createRasterRenderer } from '../engine/program.ts'
-import type { StagedPose } from '../engine/combat/choreography.ts'
 import type { Presentation } from '../engine/program.ts'
+import type { StagedPose } from '../engine/combat/choreography.ts'
 import type { Effect } from '../effects/catalog.ts'
+import { acquirePreview, getPreview } from '../engine/preview-sprites.ts'
+import { diagnosticTime, recordRender, selectionMilestone } from '../engine/diagnostics.ts'
 
 interface Props {
-  effect: Effect
+  effect?: Effect
+  fallback?: { id: string; preview: string; size: Resolution }
   blend?: { from: StagedPose; duration: number }
+  parameters?: Pick<Presentation,'seed'|'appearance'|'debug'>
   playing: boolean
   loop?: boolean
+  range?: readonly [number, number]
   speed?: number
   restart?: number
   zoom?: number
@@ -25,8 +32,8 @@ interface Props {
   onEnd?: () => void
 }
 
-export function combatStageStyle(effect: Effect, zoom = 1): CSSProperties | undefined {
-  if (!('program' in effect) || !effect.characters) return
+export function combatStageStyle(effect: { size: Resolution; origin?: Point; characters?: boolean }, zoom = 1): CSSProperties | undefined {
+  if (!effect.characters || !effect.origin) return
   const [width, height] = effect.size
   return {
     '--canvas-height-ratio': height / width,
@@ -34,116 +41,143 @@ export function combatStageStyle(effect: Effect, zoom = 1): CSSProperties | unde
   } as CSSProperties
 }
 
-export function EffectCanvas({ effect, playing, loop = true, speed = 1, restart = 0, zoom = 1,
-  blend, characters = false, palette = effect.palette, shake = false, ref, onFrame, onEnd }: Props) {
-  const fps = 'program' in effect ? effect.fps ?? FPS : FPS
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  const playback = useRef({ effect, restart: 0, elapsed: (effect.poster + 0.00001) * 1000 / fps, blend, blendTime:0 })
+function mount(canvas: HTMLCanvasElement) {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  let view: Props = { playing: false }
+  let visible = false, previous = -1, elapsed = 0, blendTime = 0
+  let presentation: Presentation = {}
+  let raster: Raster | undefined, image: ImageData | undefined
+  let renderer: ReturnType<typeof createRasterRenderer> | undefined
+  let asset: ReturnType<typeof acquirePreview> | undefined, posterDrawn = false
+  let offset = ''
+  let ended = false
 
-  const resident = useRef<{
-    effect: Effect
-    presentation: Presentation
-    renderer: ReturnType<typeof createRasterRenderer>
-    image: ImageData
-  }>(undefined)
-
-  const seek = useRef<(frame: number) => void>(() => {})
-  useImperativeHandle(ref, () => frame => seek.current(frame), [])
-
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    let ctx: CanvasRenderingContext2D | null = null
-    let buffer: typeof resident.current
-    let visible = false
-    const state = playback.current
-    if (state.effect.id !== effect.id || state.restart !== restart) {
-      state.elapsed = 0
-      state.restart = restart
+  function draw(delta: number) {
+    if (!ctx || !visible || document.hidden) return
+    const { effect, fallback, blend, playing, loop = true, speed = 1, shake, onFrame, onEnd, range, characters } = view
+    if (!effect) {
+      const poster = fallback && getPreview(fallback.preview)
+      if (!poster || posterDrawn) return
+      const {x,y,w,h} = poster.frames[poster.poster]
+      ctx.drawImage(poster.image,x,y,w,h,0,0,canvas.width,canvas.height)
+      posterDrawn = true
+      return
     }
-    if (state.blend !== blend) {
-      state.blend = blend
-      state.blendTime = 0
-    }
-    state.effect = effect
-    let previous = -1
-    let offset = ''
+    const palette = view.palette ?? effect.palette
+    const fps = 'program' in effect ? effect.fps ?? FPS : FPS
     const total = effect.frames * 1000 / fps
-
-    function draw(delta: number) {
-      if (!visible || document.hidden) return
-      if (!ctx) {
-        ctx = canvas!.getContext('2d')
-        if (!ctx) return
-        ctx.imageSmoothingEnabled = false
+    const blending = blend && blendTime < blend.duration
+    if (blending) {
+      blendTime = Math.min(blend.duration,blendTime+delta/1000)
+      presentation.poseBlend = { from:blend.from,progress:blendTime/blend.duration }
+    } else {
+      presentation.poseBlend = undefined
+      if (playing && !ended) {
+        const start = range ? range[0]*1000/fps : 0
+        const end = range ? (range[1]+1)*1000/fps : total
+        elapsed = Math.max(start,elapsed+delta*speed)
+        if (elapsed>=end) {
+          if (loop) elapsed = start+(elapsed-start)%(end-start)
+          else { elapsed = end-.001; ended=true;onEnd?.();clock.enable(false) }
+        }
+      }
+    }
+    const frame = frameAt(elapsed,effect.frames,loop,fps)
+    if (frame !== previous || blending) {
+      const start = diagnosticTime()
+      previous = frame
+      if ('program' in effect || view.parameters?.appearance) {
+        if (!raster || raster.size[0]!==canvas.width || raster.size[1]!==canvas.height) {
+          raster = new Raster(effect.size)
+          image = ctx.createImageData(...effect.size)
+        }
+        presentation.characters = characters
+        presentation.palette = palette
+        presentation.appearance = view.parameters?.appearance
+        presentation.seed = view.parameters?.seed
+        presentation.debug = view.parameters?.debug
         if ('program' in effect) {
-          const cached=resident.current
-          if(cached?.effect===effect && cached.presentation.characters===characters && cached.presentation.palette===palette) buffer=cached
-          else {
-            const presentation: Presentation={characters,palette}
-            buffer=resident.current={ effect,presentation,renderer:createRasterRenderer(effect,presentation),
-              image:cached && cached.image.width===effect.size[0] && cached.image.height===effect.size[1]
-                ? cached.image : ctx.createImageData(...effect.size) }
-          }
+          renderer ??= createRasterRenderer(effect,presentation,() => raster!)
+          renderer.render(frame)
+        } else {
+          raster.clear()
+          const styled = applyAppearance(new Painter(raster),presentation.appearance!,[Math.floor(effect.size[0]/2),Math.floor(effect.size[1]/2)])
+          effect.draw(styled.context,frame/effect.frames,palette,effect.size)
         }
-      }
-      const phaseBlend = blend && state.blendTime < blend.duration
-      if (phaseBlend) {
-        state.blendTime = Math.min(blend.duration,state.blendTime + delta/1000)
-        if(buffer) buffer.presentation.poseBlend = { from:blend.from,progress:state.blendTime/blend.duration }
-      } else {
-        if(buffer) buffer.presentation.poseBlend = undefined
-        state.elapsed = Math.min(loop ? Infinity : total,state.elapsed + (playing ? delta*speed : 0))
-      }
-      const frame = frameAt(state.elapsed, effect.frames, loop, fps)
-      if (loop) state.elapsed %= total
-      if (frame !== previous || phaseBlend) {
-        previous = frame
-        if (buffer) {
-          buffer.renderer.render(frame).composite(buffer.image.data)
-          ctx!.putImageData(buffer.image, 0, 0)
-        } else if ('draw' in effect) {
-          renderFrame(ctx!, effect.draw, frame, effect.frames, palette, effect.size)
-        }
-        onFrame?.(frame)
-      }
-      if (shake && playing && 'program' in effect && effect.cameraShake) {
-        const [x,y] = effect.cameraShake(frame / effect.frames)
-        const next = x || y ? `${100*x/effect.size[0]}% ${100*y/effect.size[1]}%` : ''
-        if (offset !== next) canvas!.style.translate = offset = next
-      }
-      if (!loop && playing && state.elapsed >= total) onEnd?.()
+        raster.composite(image!.data)
+        ctx.putImageData(image!,0,0)
+      } else renderFrame(ctx,effect.draw,frame,effect.frames,palette,effect.size)
+      selectionMilestone(effect.id,'live')
+      if (start !== undefined) recordRender(start,delta)
+      onFrame?.(frame)
     }
+    const [x,y] = shake && playing && 'program' in effect && effect.cameraShake ? effect.cameraShake(frame/effect.frames) : [0,0]
+    const next = x || y ? `${100*x/effect.size[0]}% ${100*y/effect.size[1]}%` : ''
+    if (offset!==next) canvas.style.translate = offset = next
+    if (!playing && (!blend || blendTime>=blend.duration)) clock.enable(false)
+  }
 
-    seek.current = frame => {
-      state.elapsed = (Math.max(0, Math.min(effect.frames - 1, frame)) + 0.00001) * 1000 / fps
+  const clock = animateWhileVisible(canvas,draw,{ enabled:false, onVisibility(value) { visible = value; if (visible) draw(0) } })
+  const stopPage = watchDocument(() => draw(0))
+  return {
+    update(next: Props) {
+      const { effect, fallback } = next
+      const id = effect?.id ?? fallback?.id
+      const newSelection = id !== (view.effect?.id ?? view.fallback?.id)
+      const fps = effect && 'program' in effect ? effect.fps ?? FPS : FPS
+      const size = effect?.size ?? fallback?.size
+      const changed = effect !== view.effect
+      if (newSelection || !view.effect && effect || next.restart !== view.restart) {
+        const poster = effect && 'program' in effect && effect.combat && next.playing ? 0 : effect?.poster ?? 0
+        elapsed = (next.restart === view.restart || newSelection ? poster+.0001 : 0)*1000/fps
+        ended = false
+      }
+      if (changed || next.parameters?.seed!==view.parameters?.seed) { renderer = undefined; presentation = {} }
+      if (changed || next.palette !== view.palette || next.characters !== view.characters || next.parameters?.debug!==view.parameters?.debug || next.parameters?.appearance!==view.parameters?.appearance || next.parameters?.seed!==view.parameters?.seed) previous = -1
+      if (next.blend !== view.blend || newSelection) blendTime = 0
+      if (ended && next.playing && !view.playing) { ended=false;elapsed=(next.range?.[0] ?? 0)*1000/fps;previous=-1 }
+      view = next
+      if (newSelection || changed && !effect) {
+        asset?.release(); asset = undefined; posterDrawn = false
+        ctx.clearRect(0,0,canvas.width,canvas.height)
+        if (!effect && fallback) {
+          const poster = asset = acquirePreview(fallback.preview,4)
+          void poster.ready.then(() => { if (asset===poster) draw(0) },() => {})
+        }
+      }
+      if (size && (canvas.width!==size[0] || canvas.height!==size[1])) {
+        canvas.width=size[0];canvas.height=size[1];ctx.imageSmoothingEnabled=false
+        previous = -1
+      }
+      if (id) selectionMilestone(id,'feedback')
+      clock.priority(PlaybackPriority.Editor,fps)
+      clock.enable(!!effect && (next.playing || !!next.blend && blendTime<next.blend.duration))
+      draw(0)
+      if (effect && asset) { asset.release(); asset = undefined }
+    },
+    seek(frame: number) {
+      const effect = view.effect
+      if (!effect) return
+      const fps = 'program' in effect ? effect.fps ?? FPS : FPS
+      ended = false
+      elapsed = (Math.max(0,Math.min(effect.frames-1,frame))+.0001)*1000/fps
       previous = -1
-      if (blend) state.blendTime = blend.duration
-      if (visible) draw(0)
-    }
+      blendTime = view.blend?.duration ?? 0
+      draw(0)
+    },
+    stop() { clock.stop(); stopPage(); asset?.release() },
+  }
+}
 
-    let subscription = playing || blend&&state.blendTime<blend.duration ? animateWhileVisible(canvas,delta=>{
-      visible = true
-      draw(delta)
-      if (!playing && blend && state.blendTime>=blend.duration) {
-        subscription?.stop()
-        subscription=undefined
-      }
-    },{ fps,onVisibility:inView=>{visible=inView} }) : undefined
-    const stop = playing ? undefined : watchViewport(canvas,inView=>{
-      visible = inView
-      if (inView) draw(0)
-    })
-    const refresh = () => { if (!playing && visible) draw(0) }
-    const stopPage = playing ? undefined : watchDocument(refresh)
-    return () => {
-      subscription?.stop()
-      stop?.()
-      stopPage?.()
-      seek.current = () => {}
-      canvas.style.translate = ''
-    }
-  }, [effect, playing, loop, speed, restart, onEnd, characters, palette, onFrame, shake, fps, blend])
-
-  return <canvas aria-hidden="true" ref={canvasRef} width={effect.size[0]} height={effect.size[1]} style={{ scale: zoom }} />
+export function EffectCanvas({ref,...props}: Props) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const runtime = useRef<ReturnType<typeof mount>>(undefined)
+  useImperativeHandle(ref, () => frame => runtime.current?.seek(frame), [])
+  useLayoutEffect(() => {
+    if (canvas.current) runtime.current = mount(canvas.current)
+    return () => { runtime.current?.stop(); runtime.current = undefined }
+  }, [])
+  useLayoutEffect(() => runtime.current?.update(props))
+  return <canvas aria-hidden="true" ref={canvas} style={{ scale: props.zoom ?? 1 }} />
 }
