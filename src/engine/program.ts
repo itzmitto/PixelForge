@@ -1,12 +1,16 @@
 import { FPS } from './pixels.ts'
 import type { Palette, Point, Resolution } from './pixels.ts'
 import { Painter, Raster } from './painter.ts'
+import type { CombatSettings } from './combat/settings.ts'
+import type { Action } from './combat/timeline.ts'
 
 export const SIM_HZ = 120
 export type Layer = 'back' | 'front'
 export interface Presentation {
   characters?: boolean
   palette?: Palette
+  combat?: CombatSettings
+  seed?: number
 }
 type Draw = (p: Painter, phase: number, layer: Layer, palette: Palette, seed: number, presentation: Presentation) => void
 
@@ -26,22 +30,22 @@ export interface RasterEffect {
   seed: number
   program: Program
   characters?: boolean
+  combat?: Action
   cameraShake?(phase: number): Point
 }
 
 export function createRasterRenderer(effect: RasterEffect, presentation: Presentation = {}, sharedRaster?: () => Raster) {
-  const { origin, program, seed } = effect
+  const { origin, program } = effect
+  const seed = presentation.seed ?? effect.seed
   const palette = presentation.palette ?? effect.palette
   const localRaster = sharedRaster ? undefined : new Raster(effect.size)
   const localPainter = localRaster && new Painter(localRaster, origin)
   let sim: Simulation | undefined
   let step = 0
 
-  return {
-    render(index: number, layers: readonly Layer[] = ['back', 'front']) {
-      if (!Number.isSafeInteger(index) || index < 0) throw new RangeError('Expected a nonnegative frame index')
+  const drawAt = (index: number, layers: readonly Layer[]) => {
       const frame = effect.loop ? index % effect.frames : Math.min(index, effect.frames)
-      const ticks = frame * (SIM_HZ / FPS)
+      const ticks = Math.floor(frame * (SIM_HZ / FPS) + 1e-8)
       if ('create' in program) {
         if (!sim || ticks < step) {
           sim = program.create(seed)
@@ -61,6 +65,15 @@ export function createRasterRenderer(effect: RasterEffect, presentation: Present
         else sim?.draw(painter, phase, layer, palette, seed, presentation)
       }
       return raster
+  }
+  return {
+    render(index: number, layers: readonly Layer[] = ['back', 'front']) {
+      if (!Number.isSafeInteger(index) || index < 0) throw new RangeError('Expected a nonnegative frame index')
+      return drawAt(index, layers)
+    },
+    renderTime(seconds: number, layers: readonly Layer[] = ['back', 'front']) {
+      if (!Number.isFinite(seconds) || seconds < 0) throw new RangeError('Expected a nonnegative time')
+      return drawAt(seconds * FPS, layers)
     },
   }
 }

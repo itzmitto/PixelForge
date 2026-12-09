@@ -1,0 +1,139 @@
+import { poseAt, handAt } from '../../effects/combat-actor.ts'
+import type { Pose, PoseKey } from '../../effects/combat-actor.ts'
+import { weaponPoint } from '../../effects/combat-weapons.ts'
+import { crouch, lift, pose, ready, settle, smoothKey, step } from '../../characters/animations/poses.ts'
+import { aim, chant, drawn, extended, gather } from '../../characters/animations/offense.ts'
+import { animations } from '../../characters/animations/catalog.ts'
+import { ease, pointMix } from '../combat.ts'
+import { clamp, mix } from '../shapes.ts'
+import type { Gear } from '../../weapons/geometry.ts'
+import type { Point } from '../pixels.ts'
+import type { Action, PoseRate, Strike } from './timeline.ts'
+
+export interface StagedPose {
+  body: Pose
+  angle: number
+  offAngle: number
+  main: Point
+  off: Point
+  tip: Point
+  offTip: Point
+  draw: number
+  shield: boolean
+}
+
+export function weaponMotion(gear: Gear, action: Action, target: Point) {
+  const grip = gear.grip
+  if ('melee' in action) {
+    if (grip === 'bow') return action.melee.strikes.map(([hit,wind,,,,slide]): Strike => [hit,wind,0.07,-0.05,0.06,slide])
+    if (grip === 'cast') return action.melee.strikes.map(([hit,wind,,,,slide]): Strike => [hit,wind,-2.14,-0.09,0.47,slide])
+    return action.melee.strikes.map(([hit,wind,start,impact,end,slide,hand]): Strike => [
+      hit,wind,grip === 'thrust' ? start*.43 : start,
+      grip === 'thrust' ? impact*.35 : impact,end,slide,grip === 'dual' ? hand : 0,
+    ])
+  }
+  if ('spell' in action && (action.spell.style === 'sweep' || action.spell.style === 'rush')) {
+    return action.spell.hits.map((hit): Strike => [hit, .32, -2.6, Math.atan2(target[1]+24,38), .98, action.spell.style === 'rush' ? 23 : 8])
+  }
+  return []
+}
+
+export function preparePose(action: Action, gear: Gear | undefined, target: Point) {
+  let keys: PoseKey[]
+  let rotation: readonly (readonly [number, number])[]
+  const swings = gear ? weaponMotion(gear, action, target) : []
+  const isBow = gear?.grip === 'bow'
+  let bowRelease = -1
+  let shield = false
+  let base = -58
+  if ('clip' in action) {
+    const clip = animations[action.clip]
+    const guards = ['blocking','parrying'].includes(action.clip)
+    shield = guards
+    base = -38
+    keys = clip.keys.map(([t,q,timing])=>[t/clip.duration,q,timing])
+    const holdMotion = (() => {
+      switch (action.clip) {
+        case 'sword': return [[0,-.55],[.38,-2.47],[.52,.04],[.7,1.39],[1,-.55]] as const
+        case 'heavy': return [[0,-.76],[.42,-2.31],[.59,.77],[.77,1.03],[1,-.76]] as const
+        case 'thrust': return [[0,-.38],[.37,-.3],[.54,-.05],[.7,.1],[1,-.38]] as const
+        case 'dual': return [[0,-.6],[.24,-2.39],[.39,.11],[.55,1.14],[.64,.45],[1,-.6]] as const
+        case 'bow': return [[0,.31],[.36,-.03],[.64,-.03],[1,.31]] as const
+        case 'staff': case 'onehand': case 'twohand':
+          return [[0,-1.03],[.49,-1.76],[.63,-.19],[1,-1.03]] as const
+        case 'parrying': return [[0,-.72],[.23,-1.57],[.36,-2.53],[.64,-1.59],[1,-.72]] as const
+        case 'victory': return [[0,-.62],[.43,-1.66],[.82,-1.55],[1,-.62]] as const
+        default: return [[0,-.62],[.5,-.74],[1,-.62]] as const
+      }
+    })()
+    rotation = holdMotion
+    if (action.clip === 'bow') bowRelease = .59
+  } else if (swings.length && gear) {
+    keys = [[0,ready]]
+    const turns: [number,number][] = [[0,-.68]]
+    const gravity = 'melee' in action ? action.melee.airborne ?? 0 : 0
+    const ranged = gear.grip === 'bow' || gear.grip === 'cast'
+    if ('melee' in action && !ranged) base = Math.max(-65, Math.min(20, target[0] - gear.length - 40))
+    if (isBow) bowRelease = swings[0][0] - swings[0][1]*.32
+    for (const [i,[hit,wind,start,contact,end,slide,hand]] of swings.entries()) {
+      const opening = Math.max(i ? swings[i-1][0]+.048 : .055, hit-wind)
+      const release = Math.max(opening+.013,hit-wind*.32)
+      const offhand = hand === 1
+      const startPose = gravity ? lift(drawn, gravity*.54) : drawn
+      const impact = gravity ? lift(extended,gravity*.53) : extended
+      const slashEnd = Math.min(hit+.069,swings[i+1]?.[0] ? swings[i+1][0]-.02 : .89)
+      const finish = Math.min(hit+.117,swings[i+1]?.[0] ? swings[i+1][0]-.012 : .94)
+      const offset = Math.min(20,slide)
+      const windPose = ranged ? (isBow ? aim : chant) : startPose
+      const yy = target[1] - Math.sin(contact) * gear.length * .58 + (gravity ? gravity*.3 : 0)
+      const hitBody = ranged ? aim : offhand ? pose({ ...impact,rear: [18,yy],rearDepth: 6,hand: [6,-19] })
+        : pose({ ...impact,hand: [21,yy],elbow: [12,yy+4] })
+      const handLocal = handAt(hitBody,offhand ? 1 : 0)
+      const tip = weaponPoint(handLocal,contact,gear.length)
+      const root = ranged ? offset*.46 : Math.max(0,Math.min(96,target[0]-base-tip[0]-3))
+      keys.push([opening,{ ...windPose,root: i ? Math.max(0,root-9) : offset*.18 },smoothKey],
+        [release,{ ...windPose,root: i ? Math.max(0,root-6) : offset*.38 },smoothKey],
+        [hit,{ ...hitBody,root },step(3,0)],
+        [slashEnd,{ ...impact,root: root + (ranged ? 3 : 5),hand: [17,-17],rear: [12,-19],rearDepth: offhand ? 6 : -4 },settle],
+        [finish,{ ...crouch,root: root+6 },smoothKey])
+      turns.push([opening,start],[release,start+.05],[hit,contact],[slashEnd,end],[finish,end-.23])
+    }
+    keys.push([.975,ready,step(2,2)],[1,ready])
+    turns.push([.975,-.68],[1,-.68])
+    rotation = turns
+  } else {
+    const { spell } = action as { spell: import('../../effects/repertoire/types.ts').Spell }
+    const release = spell.release
+    const style = spell.style ?? 'onehand'
+    const first = style === 'ward' ? crouch : gather
+    const wind = style === 'staff' || style === 'twohand' ? chant : drawn
+    const active = style === 'ward' ? pose({ ...aim,hand: [16,-26],rear: [15,-27],rearDepth: 6 }) : style === 'twohand'
+      ? pose({ ...aim,rear: [16,-27],rearDepth: 6 }) : aim
+    const recovery = Math.min(.88,Math.max(release+.13,(spell.hits.at(-1) ?? release)+.06))
+    keys = [[0,ready],[release*.48,first,smoothKey],[release*.82,wind,smoothKey],[release,active,settle],
+      [recovery,{ ...crouch, root: style === 'rush' ? 29 : 3 },smoothKey],[.97,ready,step(2,0)],[1,ready]]
+    rotation = [[0,-.72],[release*.78,-1.76],[release,gear?.grip === 'cast' ? -.64 : -.08],[recovery,-.93],[1,-.72]]
+    if (isBow) bowRelease = release
+  }
+  return (progress: number, actionSeconds: number, cadence: PoseRate, smooth: boolean): StagedPose => {
+    const u = clamp(smooth ? progress : Math.floor(progress*actionSeconds*cadence+1e-8)/(actionSeconds*cadence))
+    const body = poseAt(keys,u)
+    const next = rotation.findIndex(([time]) => time > u)
+    const angleAt = (i: number) => rotation[i][1]
+    const angle = next <= 0 ? angleAt(rotation.length-1)
+      : mix(angleAt(next-1),angleAt(next),ease((u-rotation[next-1][0])/(rotation[next][0]-rotation[next-1][0]),'smooth'))
+    let q = { ...body,root: body.root+base }
+    const main = handAt(q), length = gear?.length ?? 0
+    const bowDraw = bowRelease >= 0 ? ease((u-(bowRelease-.24))/.24) * (1-ease((u-bowRelease)/.055)) : 0
+    const grip = gear?.rear ?? 0
+    if (grip) {
+      const off = weaponPoint(main,angle,isBow ? -2 - bowDraw*15 : grip)
+      q = { ...q, rear: pointMix(q.rear,[off[0]-Math.round(q.root),off[1]],isBow ? .58+bowDraw*.42 : .95), rearDepth: 4.1 }
+    }
+    const off = handAt(q,1)
+    const offStrike = gear?.grip === 'dual' && swings.some(([hit,wind,,,,,hand]) => hand === 1 && u >= hit-wind*.32 && u <= hit+.1)
+    const offAngle = offStrike ? angle : gear?.grip === 'dual' ? -1.02 - angle*.86 : angle
+    const mainAngle = offStrike ? -1.02-angle*.86 : angle
+    return { body:q, angle: mainAngle, offAngle, main, off, tip:weaponPoint(main,mainAngle,length),offTip:weaponPoint(off,offAngle,length),draw:bowDraw,shield }
+  }
+}

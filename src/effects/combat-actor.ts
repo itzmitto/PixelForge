@@ -8,12 +8,12 @@ import { clamp, mix } from '../engine/shapes.ts'
 type XY = readonly [number, number]
 export type Pose = {
   root: number; hip: XY; chest: XY; elbow: XY; hand: XY; rear: XY; frontFoot: XY; backFoot: XY
-  turn?: number; hipTurn?: number; look?: number; rearDepth?: number
+  turn?: number; hipTurn?: number; look?: number; rearDepth?: number; roll?: number
 }
 export type PoseTiming = {
   curve?: Curve
   step?: readonly [front: number, back: number]
-  cadence?: 15 | 30
+  cadence?: 0 | 12 | 15 | 24 | 30 | 60
 }
 export type PoseKey = readonly [number, Pose, PoseTiming?]
 
@@ -26,7 +26,7 @@ export function poseAt(keys: readonly PoseKey[], t: number): Pose {
   const [a, A] = keys[i], [b, B, timing] = keys[i + 1]
   const cadence = timing?.cadence ?? 30
   const local = t - a
-  const cel = Math.floor(local * cadence + 1e-8) / cadence
+  const cel = cadence ? Math.floor(local * cadence + 1e-8) / cadence : local
   const u = ease(cel / (b - a), timing?.curve)
   const q = ease(local / (b - a), timing?.curve)
   const root = mix(A.root, B.root, q)
@@ -40,7 +40,7 @@ export function poseAt(keys: readonly PoseKey[], t: number): Pose {
     frontFoot: foot(A.frontFoot, B.frontFoot, timing?.step?.[0]),
     backFoot: foot(A.backFoot, B.backFoot, timing?.step?.[1]),
     turn: mix(A.turn ?? 0, B.turn ?? 0, u), hipTurn: mix(A.hipTurn ?? 0, B.hipTurn ?? 0, u),
-    look: mix(A.look ?? 0, B.look ?? 0, u), rearDepth: mix(A.rearDepth ?? -4, B.rearDepth ?? -4, u),
+    roll: mix(A.roll ?? 0, B.roll ?? 0, u), look: mix(A.look ?? 0, B.look ?? 0, u), rearDepth: mix(A.rearDepth ?? -4, B.rearDepth ?? -4, u),
   }
 }
 export function poly(p:Painter, pts:readonly XY[], color:string, alpha=1){

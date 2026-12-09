@@ -6,6 +6,9 @@ import { clamp } from '../engine/shapes.ts'
 import { poly, stroke } from './combat-actor.ts'
 
 const reactions = {
+  poison: { recoil: 0.14, slide: 1, speed: 21, frequency: 19, damping: 9, straw: 5, wood: 1, tint: '#b4d678' },
+  wind: { recoil: 0.31, slide: 14, speed: 39, frequency: 15, damping: 4, straw: 12, wood: 2, tint: '#d4e7d9' },
+  earth: { recoil: 0.42, slide: 8, speed: 51, frequency: 12, damping: 5, straw: 15, wood: 6, tint: '#f0ce99' },
   arrow: { recoil: 0.13, slide: 1, speed: 25, frequency: 25, damping: 9, straw: 8, wood: 1, tint: '#fff2ce' },
   blade: { recoil: 0.26, slide: 2, speed: 46, frequency: 18, damping: 7, straw: 13, wood: 4, tint: '#fff2ce' },
   blunt: { recoil: 0.40, slide: 9, speed: 59, frequency: 13, damping: 5, straw: 17, wood: 7, tint: '#fff0d6' },

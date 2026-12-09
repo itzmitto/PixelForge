@@ -1,0 +1,45 @@
+import type { AuthoredEffect, Category } from '../catalog.ts'
+import type { Action, Melee } from '../../engine/combat/timeline.ts'
+import { actionOrigin, actionSize, prepareScene, statusPalette } from '../../engine/combat/scene.ts'
+import type { Presentation } from '../../engine/program.ts'
+import { FPS } from '../../engine/pixels.ts'
+import { animations } from '../../characters/animations/catalog.ts'
+import type { ClipId } from '../../characters/animations/catalog.ts'
+import type { Spell } from './types.ts'
+
+function define(action: Action, metadata: Pick<AuthoredEffect,'id'|'name'|'description'|'category'>, tags: readonly Category[], poster: number): AuthoredEffect {
+  const defaultSeed = [...metadata.id].reduce((n,c)=>Math.imul(n,31)+c.charCodeAt(0),143) >>> 0
+  const scene = prepareScene(action,undefined,defaultSeed)
+  const scenes = new WeakMap<Presentation, typeof scene>()
+  const frames = Math.ceil(scene.duration*FPS)
+  return {
+    ...metadata,tags,frames,poster:Math.round((frames-1)*poster),seed:defaultSeed,span:2,
+    origin:actionOrigin,size:actionSize,palette:statusPalette[scene.status],loop:scene.loop,characters:true,combat:action,
+    cameraShake: phase=>scene.shake(phase*scene.duration),
+    program: { draw(p, phase, layer, c, seed, view) {
+      const changed = view.combat || seed !== defaultSeed
+      let active = changed ? scenes.get(view) : scene
+      if (!active) {
+        active=prepareScene(action,view.combat,view.combat?.seed ?? seed)
+        scenes.set(view,active)
+      }
+      if (!active.loop && phase >= (frames-1)/frames) return
+      active.draw(p,phase*active.duration,layer,c,view.characters ?? false)
+    } },
+  }
+}
+
+export function spellEffect(spell: Spell): AuthoredEffect {
+  const tags: Category[] = ['Character Effects']
+  if (spell.hits.length) tags.push('Impacts')
+  return define({ spell },{id:spell.id,name:spell.name,category:spell.category,description:spell.description},tags,spell.poster ?? (spell.hits[0] ?? spell.release)+.05)
+}
+
+export function meleeEffect(melee: Melee): AuthoredEffect {
+  return define({ melee },{id:melee.id,name:melee.name,category:'Moves',description:melee.description},['Character Effects','Melee','Impacts'],melee.strikes[0][0]+.045)
+}
+
+export function animationEffect(id: ClipId): AuthoredEffect {
+  const clip = animations[id]
+  return define({ clip:id },{id:`knight-${id.toLowerCase()}`,name:`Knight ${clip.name}`,category:'Moves',description:`${clip.name} on the articulated knight rig.`},['Character Effects'],.37)
+}
