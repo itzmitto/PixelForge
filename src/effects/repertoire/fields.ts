@@ -1,5 +1,5 @@
 import { TAU } from '../../engine/pixels.ts'
-import { at, diamond, edge, ellipse, facet, glow, mark, orbit, rand, shard } from './ink.ts'
+import { at, diamond, edge, ellipse, facet, glow, mark, orbit, rand } from './ink.ts'
 import type { Art } from './types.ts'
 
 export function sigil(art: Art) {
@@ -128,7 +128,7 @@ export function mist(art: Art) {
 export function corona(art: Art) {
   const {t,s,n,at:center,layer}=art
   const radius=s*(.1+.9*Math.sin(Math.PI*t))
-  if(layer==='back') { glow(art,center,radius*1.55,radius*1.5,.4);return }
+  if(layer==='back') { glow(art,center,radius*1.55,radius*1.5,.24);return }
   for(let i=0;i<n;i++){
     const a=t*2+i*TAU/n
     const p=orbit(center,a,radius)

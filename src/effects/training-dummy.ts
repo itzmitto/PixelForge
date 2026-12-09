@@ -39,6 +39,9 @@ export function sampleDummy(time: number, contacts: readonly Contact[]) {
     const [dx, dy] = hit.direction
     const height = clamp(-hit.at[1] / 30)
     lean += dx * spring * recoil * hit.power * (0.50 + height * 0.72) * 2.2
+    if (hit.power > 1.24 && (hit.kind === 'blunt' || hit.kind === 'earth') && age < 1.08) {
+      lean += dx * Math.sin(age / 1.08 * Math.PI) ** 2 * Math.min(0.54, (hit.power-1.08)*0.4)
+    }
     slide += dx * travel * hit.power * (1 - Math.exp(-age * 21)) * Math.exp(-age * 3.8)
     squash += (0.21 + Math.max(0, dy) * 0.64 + (hit.ground ? 0.56 : 0)) * hit.power * Math.exp(-age * 22)
     loose += Math.exp(-age * damping * 0.82) * Math.sin(age * frequency - 0.38) * hit.power

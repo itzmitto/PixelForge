@@ -25,6 +25,7 @@ export interface RasterEffect {
   size: Resolution
   palette: Palette
   frames: number
+  fps?: number
   loop: boolean
   origin: Point
   seed: number
@@ -37,6 +38,7 @@ export interface RasterEffect {
 export function createRasterRenderer(effect: RasterEffect, presentation: Presentation = {}, sharedRaster?: () => Raster) {
   const { origin, program } = effect
   const seed = presentation.seed ?? effect.seed
+  const fps = effect.fps ?? FPS
   const palette = presentation.palette ?? effect.palette
   const localRaster = sharedRaster ? undefined : new Raster(effect.size)
   const localPainter = localRaster && new Painter(localRaster, origin)
@@ -44,27 +46,27 @@ export function createRasterRenderer(effect: RasterEffect, presentation: Present
   let step = 0
 
   const drawAt = (index: number, layers: readonly Layer[]) => {
-      const frame = effect.loop ? index % effect.frames : Math.min(index, effect.frames)
-      const ticks = Math.floor(frame * (SIM_HZ / FPS) + 1e-8)
-      if ('create' in program) {
-        if (!sim || ticks < step) {
-          sim = program.create(seed)
-          step = 0
-        }
-        while (step < ticks) {
-          sim.step(1 / SIM_HZ)
-          step++
-        }
+    const frame = effect.loop ? index % effect.frames : Math.min(index, effect.frames)
+    const ticks = Math.floor(frame * (SIM_HZ / fps) + 1e-8)
+    if ('create' in program) {
+      if (!sim || ticks < step) {
+        sim = program.create(seed)
+        step = 0
       }
-      const raster = sharedRaster?.() ?? localRaster!
-      const painter = localPainter ?? new Painter(raster, origin)
-      raster.clear()
-      for (const layer of layers) {
-        const phase = frame / effect.frames
-        if ('draw' in program) program.draw(painter, phase, layer, palette, seed, presentation)
-        else sim?.draw(painter, phase, layer, palette, seed, presentation)
+      while (step < ticks) {
+        sim.step(1 / SIM_HZ)
+        step++
       }
-      return raster
+    }
+    const raster = sharedRaster?.() ?? localRaster!
+    const painter = localPainter ?? new Painter(raster, origin)
+    raster.clear()
+    for (const layer of layers) {
+      const phase = frame / effect.frames
+      if ('draw' in program) program.draw(painter, phase, layer, palette, seed, presentation)
+      else sim?.draw(painter, phase, layer, palette, seed, presentation)
+    }
+    return raster
   }
   return {
     render(index: number, layers: readonly Layer[] = ['back', 'front']) {
@@ -73,7 +75,7 @@ export function createRasterRenderer(effect: RasterEffect, presentation: Present
     },
     renderTime(seconds: number, layers: readonly Layer[] = ['back', 'front']) {
       if (!Number.isFinite(seconds) || seconds < 0) throw new RangeError('Expected a nonnegative time')
-      return drawAt(seconds * FPS, layers)
+      return drawAt(seconds * fps, layers)
     },
   }
 }

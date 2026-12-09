@@ -15,6 +15,7 @@ export interface Gear {
   rear: number
   length: number
   weight: number
+  contact?: Point
   element?: Affinity
   shapes: readonly Shape[]
   string?: readonly [Point, Point]

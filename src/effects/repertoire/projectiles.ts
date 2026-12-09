@@ -1,7 +1,7 @@
 import { pointMix } from '../../engine/combat.ts'
 import { TAU } from '../../engine/pixels.ts'
 import { at, diamond, edge, ellipse, facet, glow, mark, orbit, rand, shard } from './ink.ts'
-import type { Art } from './types.ts'
+import type { Art, Motif } from './types.ts'
 
 function flight(art: Art, t: number, rise: number, weave = 0) {
   return at(pointMix(art.from,art.to,Math.max(0,t)),0,-Math.sin(Math.PI * Math.max(0,t))*rise+Math.sin(t*TAU)*weave)
@@ -127,3 +127,24 @@ export function arrow(art: Art) {
 export function drain(art: Art) {
   volley({ ...art, from: art.to, to: art.from })
 }
+
+export function stoneShot(art: Art) {
+  const { t,s,n,layer } = art
+  const head=flight(art,t,n)
+  if(layer==='back'){
+    for(let i=1;i<=5;i++){
+      const trace=flight(art,t-i*.046,n)
+      diamond(art,trace,s*(.63-i*.076),s*.31,i+t,1)
+    }
+    return
+  }
+  const b=t*11
+  const outline=Array.from({length:7},(_,i)=>orbit(head,i*TAU/7+b,s*(.73+rand(art,i)*.28),.87))
+  facet(art,outline,1)
+  facet(art,[...outline.slice(1,5),at(head,-s*.13,s*.07)],3)
+  edge(art,outline[2],outline[3],.66,4)
+  edge(art,outline[4],at(head,0,-1),.57,0)
+  edge(art,at(head,0,-1),outline[6],.55,0)
+}
+
+export const projectileCues = new Set<Motif>([arrow,comet,lance,volley,meteor,beam,sphere,drain,stoneShot])

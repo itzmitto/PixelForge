@@ -2,7 +2,7 @@ import { clip, crouch, lift, pose, ready, settle, step } from './poses.ts'
 
 const block = pose({ ...crouch,chest: [-2,-24],elbow: [4,-18],hand: [12,-30],rear: [12,-23],rearDepth: 6, turn: -0.35 })
 const stumble = pose({ root: -10,hip: [-4,-12],chest: [-11,-25],elbow: [-11,-21],hand: [3,-19],rear: [-14,-30],frontFoot: [10,-3],backFoot: [-10,-2],look: -0.3 })
-const prone = pose({ ...crouch, root: -17,hip: [-1,-6],chest: [-1,-19], elbow: [-3,-18],hand: [4,-17],rear: [-3,-17],frontFoot: [0,-3],backFoot: [-4,-2],roll: -1.53 })
+export const prone = pose({ ...crouch, root: -17,hip: [-1,-6],chest: [-1,-19], elbow: [-3,-18],hand: [4,-17],rear: [-3,-17],frontFoot: [0,-3],backFoot: [-4,-2],roll: -1.53 })
 export const defense = {
   blocking: clip('Blocking', 1.18, [[0,ready],[0.3,block],[0.46,{ ...block, root: -3, hip: [-4,-10],chest: [-4,-23] },settle],[0.77,block],[1,ready]], [{time:0.46,type:'hit'},{time:0.77,type:'recovery'}]),
   parrying: clip('Parrying', 0.84, [[0,ready],[0.22,block],[0.35,pose({ hand: [14,-38],elbow: [8,-29],turn: -0.5,chest: [3,-30],rear: [-8,-16] }),settle],[0.65,block],[1,ready]], [{time:0.35,type:'hit'},{time:0.65,type:'recovery'}]),

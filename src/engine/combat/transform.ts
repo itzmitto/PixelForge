@@ -13,7 +13,7 @@ export function transformPainter(parent: Painter, origin: Point, flip = false, l
       if (visible(px, py)) parent.plot(px, py, color, opacity)
     }
 
-    override add(x: number, y: number, color: RGB, strength: number) {
+    override add(x: number, y: number, color: RGB | RGBA, strength: number) {
       const px = origin[0] + (flip ? -x : x), py = origin[1] + y
       if (visible(px, py)) parent.add(px, py, color, strength * lighting)
     }

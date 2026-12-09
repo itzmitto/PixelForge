@@ -60,7 +60,7 @@ export class Raster {
     this.invalid = this.outside = 0
   }
 
-  composite(out = new Uint8ClampedArray(this.color.length), background?: RGB) {
+  composite(out = new Uint8ClampedArray(this.color.length), background?: RGB | RGBA) {
     for (let j = 0, l = 0; j < this.color.length; j += 4, l += 3) {
       const covered = this.color[j + 3]
       const r = this.color[j] + this.light[l]
@@ -119,7 +119,7 @@ export class Painter {
     dst[i + 3] = alpha + dst[i + 3] * rest
   }
 
-  add(x: number, y: number, color: RGB, strength: number) {
+  add(x: number, y: number, color: RGB | RGBA, strength: number) {
     if (strength <= 0) return
     const index = this.index(x, y)
     if (index < 0) return
@@ -175,7 +175,7 @@ export class Painter {
     }
   }
 
-  glow(x: number, y: number, rx: number, ry: number, color: RGB, strength: number) {
+  glow(x: number, y: number, rx: number, ry: number, color: RGB | RGBA, strength: number) {
     this.ellipse(x, y, rx, ry, (col, row, d) => this.add(col, row, color, strength * (1 - d) ** 2))
   }
 }

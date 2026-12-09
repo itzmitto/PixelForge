@@ -104,9 +104,11 @@ function spellCues(p: Painter, spell: Spell, source: Point, caster: Point, desti
     const t=(u-begin)/(end-begin)
     const points: Record<Anchor,Point> = { caster, target: destination, source, self: [caster[0],0],
       ground: [destination[0],0], sky: [destination[0],-78], path: pointMix(source,destination,t) }
-    const from = anchor === 'sky' ? points.sky : source
+    const travels = anchor === 'path' || anchor === 'sky'
+    const from = travels ? points[anchor === 'sky' ? 'sky' : 'source'] : points[anchor]
+    const to = travels ? destination : points[anchor]
     render({ p,c:palette,t,s:size*settings.scale,n:count ?? 7,seed:seed+i*317,layer,
-      f:opacity*Math.min(1,t*8,(1-t)*5), from,to:destination,at:points[anchor] })
+      f:opacity*Math.min(1,t*8,(1-t)*5), from,to,at:points[anchor] })
   }
 }
 
@@ -116,9 +118,10 @@ export function prepareScene(input: Action, settings: CombatSettings = standardC
   const melee = 'melee' in action ? action.melee : undefined
   const clip = 'clip' in action ? animations[action.clip] : undefined
   const gear = chooseGear(action, settings)
+  const motionGear = gear ?? (melee ? arsenal[melee.gear] : undefined)
   const target = targets[settings.target]
   const at: Point = [settings.distance, -target.height*.61]
-  const history = !('clip' in action) ? timeline(action,gear,at,settings.hitStop,settings.attackRate) : undefined
+  const history = !('clip' in action) ? timeline(action,motionGear,at,settings.hitStop,settings.attackRate) : undefined
   const duration = history?.duration ?? clip!.duration / settings.attackRate
   const span = history?.span ?? duration
   const markers: readonly Marker[] = history?.markers ?? clip!.events.map(event => ({
@@ -133,22 +136,25 @@ export function prepareScene(input: Action, settings: CombatSettings = standardC
       kind: status === 'physical' && gear?.grip === 'heavy' ? 'blunt' : status === 'physical' && gear?.grip === 'bow' ? 'arrow' : impactKind[status],
     }
   })
-  const pose = preparePose(action, gear,at)
+  const pose = preparePose(action, motionGear,at)
   const sampled = (u: number) => pose(u,span,settings.poseRate,true)
   const sampleCue = spell ? sampled(spell.release) : undefined
   const source = sampleCue ? (gear?.grip === 'cast' ? sampleCue.tip : sampleCue.main) : undefined
-  const particles = new CombatParticles()
-  const material = new CombatParticles()
-  const dust = new CombatParticles()
+  let fields: [CombatParticles, CombatParticles, CombatParticles] | undefined
   const impactTimes = hits.map(hit=>wallTime(hit.time,hits))
-  const steps = markers.filter(marker => marker.type === 'footstep' || marker.type === 'recovery' && !!melee)
+  const poseNow = (t: number) => {
+    const u = progress(t)
+    const contact = history?.hits.some(hit=>Math.abs(u*span-hit.time)<1e-8)
+    return pose(u,span,settings.poseRate,settings.smooth || !!contact)
+  }
+  const steps = markers.filter(marker => marker.type === 'footstep')
   let tick=0,nextHit=0,nextStep=0
   let cachedTime = -1
   let current: StagedPose | undefined
   const enabled = new Set(settings.layers)
   const burstKind = settings.element === 'original' ? spell?.particle ?? statusParticles[status] : statusParticles[status]
 
-  function advance(t: number) {
+  function advance(t: number, [particles,material,dust]: NonNullable<typeof fields>) {
     const ticks=Math.floor(t*SIM_HZ+1e-8)
     if(ticks<tick){
       tick=nextHit=nextStep=0
@@ -180,33 +186,36 @@ export function prepareScene(input: Action, settings: CombatSettings = standardC
   }
 
   return {
-    duration, markers, status, loop: clip?.loop ?? false, span,
+    duration, markers, status, weapon:gear?.name, animation:'clip' in action ? action.clip : undefined, loop: clip?.loop ?? false, span,
     sockets(time: number) {
-      const q=pose(progress(time),span,settings.poseRate,settings.smooth)
+      const q=poseNow(time)
       const rig=solveKnight(q.body)
       const project=([x,y,z]: readonly [number,number,number]) => [Math.round(actionOrigin[0]+(x+rig.root)*(settings.facing==='left'?-1:1)),Math.round(actionOrigin[1]+y),Math.round(z)]
       return { weapon:project(rig.sockets.weapon), shield:project(rig.sockets.shield), cape:project(rig.sockets.cape) }
     },
     shake: (time: number) => impactShake(time,history?.hits ?? []),
     draw(painter: Painter, time: number, layer: Layer, palette: Palette, actors: boolean) {
-      const t=clamp(time,0,duration)
+      const t=Math.min(duration,Math.max(0,time))
       if(!clip && t>=duration-1e-6)return
       const u=progress(t)
       const p=transformPainter(painter,[0,0],settings.facing==='left',enabled.has('light') ? settings.lighting : 0,true)
-      const c=settings.element !== 'original' ? statusPalette[status] : palette
+      const c=palette
       const opacity=clip ? 1 : Math.min(1,(1-t/duration)*18)
+      const actorOpacity = opacity * (spell?.style === 'blink' ? clamp(Math.abs(u-spell.release-.018)/.079) : 1)
       const body=actors && settings.showActor
       const subject=actors && settings.showTarget && !clip
+      fields ??= [new CombatParticles(),new CombatParticles(),new CombatParticles()]
+      const [particles,material,dust] = fields
       if(cachedTime!==t){
-        advance(t)
-        current=pose(u,span,settings.poseRate,settings.smooth)
+        advance(t,fields)
+        current=poseNow(t)
         cachedTime=t
       }
       const q=current!
       const trails=enabled.has(layer)
       if(layer==='back'){
         if(actors && settings.ground && enabled.has('ground')){
-          if(body)drawTargetShadow(p,q.body.root,opacity*.88)
+          if(body)drawTargetShadow(p,q.body.root,actorOpacity*.88)
           if(subject)drawTargetShadow(p,at[0],opacity)
           dust.draw(p,layer,statusPalette.earth)
         }
@@ -218,10 +227,10 @@ export function prepareScene(input: Action, settings: CombatSettings = standardC
         }
         if(body && (enabled.has('character') || enabled.has('weapon'))) {
           const showGear = enabled.has('weapon')
-          const main = showGear && gear ? (dest:Painter) => drawGear(dest,gear,q.main,q.angle,opacity,q.draw,t) : undefined
-          const off = showGear && q.shield ? (dest:Painter) => drawGear(dest,shield,q.off,-.1,opacity,0,t)
-            : showGear && gear?.grip === 'dual' ? (dest:Painter) => drawGear(dest,gear,q.off,q.offAngle,opacity,0,t) : undefined
-          if(enabled.has('character'))renderKnight(p,q.body,clip?.loop ? u*2*Math.PI : u*span,opacity,main,off,knights[settings.knight])
+          const main = showGear && gear ? (dest:Painter) => drawGear(dest,gear,q.main,q.angle,actorOpacity,q.draw,t) : undefined
+          const off = showGear && q.shield ? (dest:Painter) => drawGear(dest,shield,q.off,-.1,actorOpacity,0,t)
+            : showGear && gear?.grip === 'dual' ? (dest:Painter) => drawGear(dest,gear,q.off,q.offAngle,actorOpacity,0,t) : undefined
+          if(enabled.has('character'))renderKnight(p,q.body,clip?.loop ? u*2*Math.PI : u*span,actorOpacity,main,off,knights[settings.knight])
           else { off?.(p); main?.(p) }
         }
         if(trails && gear) paintTrail(p,c,sampled,gear,action,at,u,opacity)

@@ -43,3 +43,16 @@ export function animationEffect(id: ClipId): AuthoredEffect {
   const clip = animations[id]
   return define({ clip:id },{id:`knight-${id.toLowerCase()}`,name:`Knight ${clip.name}`,category:'Moves',description:`${clip.name} on the articulated knight rig.`},['Character Effects'],.37)
 }
+
+export function configureCombatEffect(effect: AuthoredEffect, settings: import('../../engine/combat/settings.ts').CombatSettings) {
+  if (!effect.combat) return { effect, scene: undefined }
+  const scene = prepareScene(effect.combat,settings,settings.seed ?? effect.seed)
+  const fps = Math.max(FPS,settings.poseRate)
+  const frames = Math.ceil(scene.duration*fps)
+  const configured: AuthoredEffect = {
+    ...effect, frames, fps, palette:settings.element === 'original' ? effect.palette : statusPalette[scene.status], poster: Math.min(frames-1,Math.round(effect.poster/effect.frames*frames)),loop:scene.loop,
+    cameraShake: phase=>scene.shake(phase*frames/fps),
+    program: { draw(p, phase, layer, c, _seed, view) { scene.draw(p,phase*frames/fps,layer,c,view.characters ?? true) } },
+  }
+  return { effect:configured, scene }
+}

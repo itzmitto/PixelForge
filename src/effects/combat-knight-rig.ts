@@ -1,5 +1,5 @@
 import { Painter, ink } from '../engine/painter.ts'
-import type { RGBA } from '../engine/painter.ts'
+import type { RGB, RGBA } from '../engine/painter.ts'
 import { add3, link, solveLimb, sub3, yaw } from '../engine/combat.ts'
 import type { Vec3 } from '../engine/combat.ts'
 import { clamp, mix } from '../engine/shapes.ts'
@@ -170,6 +170,10 @@ class KnightRaster {
       }
     }
     for (const { grip, draw } of attachments) draw?.(new class extends Painter {
+      override add(x: number, y: number, color: RGB | RGBA, strength: number) {
+        p.add(x, y, color, strength)
+      }
+
       override plot(x: number, y: number, color: RGBA, alpha?: number) {
         const i = x - root - left, j = y - top
         if (i < 0 || j < 0 || i >= w || j >= h || depths[j * w + i] <= grip[2] + 0.9) p.plot(x, y, color, alpha)

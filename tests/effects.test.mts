@@ -183,7 +183,7 @@ test('combat presentation preserves the same timeline and transparent VFX frames
   const { spriteSheetLayout } = await import('../src/engine/sprite-export.ts')
   assert.equal(canonicalEffectId('thunder-execution-combat'), 'thunder-execution-vfx')
   assert.equal(canonicalEffectId('toString'), 'toString')
-  const moves = filterEffects('Moves')
+  const moves = filterEffects('Moves').filter(move => !('program' in move && move.combat))
   assert.deepEqual(moves.map(move => move.id), ['bastion-charge', 'frost-javelin', 'ironwind-volley', 'vaultbreaker'])
   for (const effect of effects) {
     if (!('program' in effect) || !effect.characters) continue
@@ -218,4 +218,26 @@ test('weapon silhouettes rasterize as distinct integer shapes around the grip', 
     silhouettes.add(createHash('sha256').update(alpha).digest('hex'))
   }
   assert.equal(silhouettes.size, Object.keys(weapons).length)
+})
+
+test('combat export maps hit-stop onto atlas frames and replays after seeking', async () => {
+  const { createAtlas, standardExport } = await import('../src/engine/export/atlas.ts')
+  const { standardCombat } = await import('../src/engine/combat/settings.ts')
+  const combo = effects.find(effect=>effect.id==='dual-dagger-flurry')
+  assert.ok(combo && 'program' in combo)
+  const atlas = createAtlas(combo,{combat:{...standardCombat,seed:123,knight:'frost',target:'armor',facing:'left'}},
+    {...standardExport,count:24,fps:24,columns:6,padding:2})
+  const meta = atlas.metadata.meta.pixelforge
+  assert.equal(atlas.count,24)
+  assert.equal(meta.characterVariant,'frost')
+  assert.equal(meta.seed,123)
+  assert.equal(meta.impactFrameIndices.length,3)
+  assert.ok(meta.hitStopTimings.every(hit=>hit.duration && hit.duration>0))
+  assert.equal(meta.weaponSockets?.length,24)
+  assert.deepEqual(atlas.metadata.frames[6].frame,{x:2,y:150,w:256,h:144})
+  const at = meta.impactFrameIndices[1]
+  const bytes = atlas.render(at).slice()
+  assert.ok(bytes.some(Boolean))
+  atlas.render(0)
+  assert.deepEqual(atlas.render(at),bytes)
 })

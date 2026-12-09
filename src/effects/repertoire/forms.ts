@@ -1,5 +1,4 @@
 import { pointMix } from '../../engine/combat.ts'
-import { TAU } from '../../engine/pixels.ts'
 import { at, diamond, edge, ellipse, facet, glow, mark, orbit, rand } from './ink.ts'
 import type { Point } from '../../engine/pixels.ts'
 import type { Art } from './types.ts'

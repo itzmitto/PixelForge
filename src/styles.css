@@ -345,3 +345,27 @@ body:has(.inspector[open]) { overflow: hidden; }
 .inspector-stage[data-background="Pixel Stage"] canvas {
   background-color: transparent;
 }
+
+.inspector-stage[data-background="None"] { background: transparent; }
+.inspector-stage[data-ground="false"]::after { display: none; }
+.timeline { min-width: 0; padding-block: 8px 2px; }
+.timeline-readout { display: block; min-height: 1.2em; color: var(--muted); font-size: .73rem; }
+.timeline .frame-scrubber { margin-top: 5px; }
+.timeline-markers { position: relative; height: 14px; margin-inline: 8px; }
+.timeline-marker { position: absolute; width: 14px; height: 14px; transform: translateX(-50%); }
+.timeline-marker::before { content: ''; display: block; width: 2px; height: 8px; margin: auto; background: var(--muted); }
+.timeline-marker[data-type="wind-up"]::before { background: var(--gold); }
+.timeline-marker[data-type="release"]::before { background: var(--mint); }
+.timeline-marker[data-type="contact"]::before { width: 5px; height: 5px; transform: rotate(45deg); background: #e68777; }
+.timeline-marker:hover::before, .timeline-marker:focus-visible::before { outline: 1px solid currentColor; outline-offset: 2px; }
+.inspector-group { min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 5px; }
+.inspector-group summary { color: var(--text); cursor: pointer; font-size: .8rem; font-weight: 800; }
+.inspector-group[open] > :nth-child(2) { margin-top: 8px; }
+.inspector-group .settings-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 8px; }
+.inspector-group .toggle-fields { gap: 5px; }
+.inspector-group .layer-label { margin-bottom: 5px; color: var(--muted); font-size: .7rem; }
+.inspector-group .number-field { width: 100%; min-width: 0; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--text); }
+.inspector-group input[type="range"] { width: 100%; min-width: 0; accent-color: var(--mint); }
+.inspector-group small { color: var(--text); font-weight: 500; }
+.swatches input[type="color"] { width: 22px; height: 21px; padding: 0; cursor: pointer; border: 1px solid var(--line); border-radius: 3px; background: transparent; }
+.swatches input[type="color"]::-webkit-color-swatch-wrapper { padding: 1px; }

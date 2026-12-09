@@ -3,6 +3,7 @@ import type { Hitstop } from '../combat.ts'
 import type { Point } from '../pixels.ts'
 import type { Status } from '../../characters/targets.ts'
 import type { Spell } from '../../effects/repertoire/types.ts'
+import { projectileCues } from '../../effects/repertoire/projectiles.ts'
 import type { ClipId } from '../../characters/animations/catalog.ts'
 import type { WeaponId } from '../../weapons/catalog.ts'
 import type { Gear } from '../../weapons/geometry.ts'
@@ -47,7 +48,9 @@ export function timeline(action: Exclude<Action, { clip: ClipId }>, gear: Gear |
   const native = magic?.duration ?? melee!.duration * (0.77 + (gear?.weight ?? 1)*0.23)
   const span = native / rate
   const hitsAt = magic ? magic.hits : melee!.strikes.map(strike => strike[0])
-  const triggers = magic ? [magic.release] : melee!.strikes.map(([hit,wind]) => hit-wind*.32)
+  const triggers = magic ? [...new Set([magic.release,...magic.cues
+    .filter(([draw,start, ,anchor])=>start>=magic.release && (anchor==='path'||anchor==='sky') && projectileCues.has(draw))
+    .map(([,start])=>start)])] : melee!.strikes.map(([hit,wind]) => hit-wind*.32)
   const status: Status = magic?.status ?? gear?.element ?? 'physical'
   const ground = status === 'earth' || (gear?.grip === 'heavy' && !!melee?.strikes.some(strike => strike[3] > 0.59))
   const power = (magic?.power ?? melee!.power) * (magic ? 1 : (gear?.weight ?? 1))
@@ -61,12 +64,14 @@ export function timeline(action: Exclude<Action, { clip: ClipId }>, gear: Gear |
   const last = hitsAt.at(-1) ?? triggers.at(-1)!
   const markers: Marker[] = [
     timed('preparation',0), timed('anticipation',wind*.55), timed('wind-up',wind),
+    ...magic ? [timed('cast',magic.release*.48)] : [],
     ...triggers.flatMap(f => [timed('release',f),timed('active',f+.021)]),
     ...hits.flatMap(hit => {
       const time = wallTime(hit.time,hits)
       return [{ type: 'contact' as const, time, power: hit.power, stop: hit.stop, at: hit.at },
         ...hit.stop ? [{ type: 'impact freeze' as const, time, stop: hit.stop }] : []]
     }),
+    ...melee ? hitsAt.map(hit=>timed('footstep',Math.max(0,hit-.022))) : [],
     timed('follow-through',last+.055), timed('recovery',last+(1-last)*.4), timed('idle',.965),
   ].sort((a,b) => a.time-b.time)
   return { span, duration, markers, hits, progress: (wall: number) => actionTime(wall,hits)/span }

@@ -16,7 +16,8 @@
     "effect:new": "node tools/effects.mjs new",
     "effect:render": "node tools/effects.mjs render",
     "effect:check": "node tools/effects.mjs check",
-    "effect:list": "node tools/effects.mjs list"
+    "effect:list": "node tools/effects.mjs list",
+    "assets:combat": "node tools/catalog.mjs && node tools/combat-assets.mjs"
   },
   "engines": {
     "node": ">=22.18"

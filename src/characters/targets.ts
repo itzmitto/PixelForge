@@ -2,7 +2,8 @@ import { poly, stroke } from '../effects/combat-actor.ts'
 import { drawTrainingDummy, sampleDummy } from '../effects/training-dummy.ts'
 import type { Contact } from '../effects/training-dummy.ts'
 import { ink } from '../engine/painter.ts'
-import type { Painter } from '../engine/painter.ts'
+import { Painter } from '../engine/painter.ts'
+import type { RGBA } from '../engine/painter.ts'
 import type { Point } from '../engine/pixels.ts'
 import { clamp } from '../engine/shapes.ts'
 
@@ -29,7 +30,10 @@ const digitRows = ['75557','26227','71747','71717','55711','74717','74757','7112
 
 export function drawTarget(p: Painter, id: TargetId, x: number, t: number, wall: number, hits: readonly TargetHit[], opacity: number, health: boolean, damage: boolean) {
   const definition = targets[id]
-  const last = hits.slice().reverse().find(hit => hit.time <= t + 1e-8)
+  let last: TargetHit | undefined
+  for (let i=hits.length-1;i>=0;i--) {
+    if (hits[i].time <= t + 1e-8) { last=hits[i];break }
+  }
   const age = last ? Math.max(0, t - last.time) : Infinity
   const status = last?.status
   const spring = sampleDummy(t, hits)
@@ -41,12 +45,11 @@ export function drawTarget(p: Painter, id: TargetId, x: number, t: number, wall:
   const skin = status && tint[status] ? ink(tint[status]) : undefined
   const flicker = status === 'lightning' && age < 0.57 ? (Math.floor(wall * 55) % 3 - 1) * 1.6 : 0
   const pos = (u: number, v: number): Point => {
-    const squashed = v * (1 - clamp(spring.squash / 5, 0, 0.28))
+    const squashed = v * (1 - Math.min(0.28,clamp(spring.squash / 5)))
     const offset = status === 'shadow' && age < 0.62 ? Math.sin(Math.round(v) * 2 + wall * 38) * 3 * (1 - age / 0.62) : 0
     return [xBase + u + lean * -v + flicker + offset, squashed - airtime]
   }
-  const tone = (color: string) => {
-    const [r,g,b,a] = ink(color)
+  const tone = ([r,g,b,a]: RGBA) => {
     const wash = Math.max(0, 1 - age / 1.1) * 0.65
     return [r + ((skin?.[0] ?? r) - r) * wash + flash * 90,
       g + ((skin?.[1] ?? g) - g) * wash + flash * 90,
@@ -61,9 +64,19 @@ export function drawTarget(p: Painter, id: TargetId, x: number, t: number, wall:
     face(light,[u-rx+1,v+ry*0.2],[u-rx*0.7,v-ry*0.66],[u+rx*0.16,v-ry+1],[u+rx*0.39,v-ry*0.47],[u-rx*0.42,v-ry*0.24])
   }
   switch (id) {
-    case 'wood':
-      drawTrainingDummy(p, x, t, hits, opacity)
+    case 'wood': {
+      const wrapped = new class extends Painter {
+        override plot(x: number,y: number,color: RGBA,alpha = 1) {
+          const above = y < -7
+          const disturbance = above && status === 'shadow' && age < .62 ? Math.sin(y*2+wall*38)*3*(1-age/.62) : 0
+          const coated = above && skin ? tone(color) : color
+          p.plot(x+Math.round(disturbance+(above ? flicker : 0)),y-Math.round(above ? airtime : 0),
+            [coated[0],coated[1],coated[2],color[3]],alpha)
+        }
+      }(p.raster,p.origin)
+      drawTrainingDummy(wrapped, x, t, hits, opacity)
       break
+    }
     case 'armor': {
       line([0,-3],[0,-39],3,dark)
       stone(0,-3,15,3, '#54404b','#92716c')
@@ -156,7 +169,7 @@ export function drawTarget(p: Painter, id: TargetId, x: number, t: number, wall:
     if (skin || flash > 0) {
       const [px,py] = pos(0,b)
       p.ellipse(px,py,id === 'slime' ? 12 : 7,7,(px,py,d) => {
-        if (d < 0.36 || ((px+py)&1) === 0) p.plot(px,py,tone(skin ? tint[status!]! : '#ffe7b5'),f * (flash*0.38 + (skin ? 0.18 : 0)))
+        if (d < 0.36 || ((px+py)&1) === 0) p.plot(px,py,tone(skin ?? ink('#ffe7b5')),f * (flash*0.38 + (skin ? 0.18 : 0)))
       })
     }
     for (let i=0;i<7;i++) {

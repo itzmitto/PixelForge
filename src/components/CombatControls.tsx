@@ -1,0 +1,68 @@
+import { animations } from '../characters/animations/catalog.ts'
+import { knights } from '../characters/knights.ts'
+import { targets } from '../characters/targets.ts'
+import { statusPalette } from '../engine/combat/scene.ts'
+import type { CombatSettings } from '../engine/combat/settings.ts'
+import { poseRates, sceneLayers } from '../engine/combat/timeline.ts'
+import { arsenal } from '../weapons/catalog.ts'
+import { SelectField } from './SelectField.tsx'
+
+interface Props { value: CombatSettings; onChange: (value: CombatSettings) => void; defaultSeed: number }
+
+export function CombatControls({ value, onChange, defaultSeed }: Props) {
+  const change = <K extends keyof CombatSettings>(key: K, next: CombatSettings[K]) => onChange({ ...value, [key]:next })
+  return <>
+    <details className="inspector-group" open>
+      <summary>Combat setup</summary>
+      <div className="settings-fields">
+        <SelectField name="Knight" value={value.knight} onChange={next=>change('knight',next as CombatSettings['knight'])}
+          options={Object.entries(knights).map(([id,item])=>[id,item.name])} />
+        <SelectField name="Animation" value={value.animation} onChange={next=>change('animation',next as CombatSettings['animation'])}
+          options={[[ 'action','Effect action' ],...Object.entries(animations).map(([id,item])=>[id,item.name] as const)]} />
+        <SelectField name="Weapon" value={value.weapon} onChange={next=>change('weapon',next as CombatSettings['weapon'])}
+          options={[[ 'auto','Action weapon' ],[ 'none','Unarmed' ],...Object.entries(arsenal).map(([id,item])=>[id,item.name] as const)]} />
+        <SelectField name="Target" value={value.target} onChange={next=>change('target',next as CombatSettings['target'])}
+          options={Object.entries(targets).map(([id,item])=>[id,item.name])} />
+        <SelectField name="Facing" value={value.facing} onChange={next=>change('facing',next as CombatSettings['facing'])}
+          options={[[ 'right','Right' ],[ 'left','Left' ]]} />
+        <SelectField name="Pose rate" value={value.poseRate} onChange={next=>change('poseRate',Number(next) as CombatSettings['poseRate'])}
+          options={poseRates.map(number=>[number,`${number} fps`])} />
+      </div>
+      <div className="settings-fields toggle-fields">
+        <label className="glow-field"><input type="checkbox" checked={value.showActor} onChange={event=>change('showActor',event.target.checked)} /> Knight and weapon</label>
+        <label className="glow-field"><input type="checkbox" checked={value.showTarget} onChange={event=>change('showTarget',event.target.checked)} /> Target</label>
+        <label className="glow-field"><input type="checkbox" checked={value.ground} onChange={event=>change('ground',event.target.checked)} /> Ground shadows</label>
+        <label className="glow-field"><input type="checkbox" checked={value.smooth} onChange={event=>change('smooth',event.target.checked)} /> Interpolate poses</label>
+        <label className="glow-field"><input type="checkbox" checked={value.health} onChange={event=>change('health',event.target.checked)} /> Target health</label>
+        <label className="glow-field"><input type="checkbox" checked={value.damage} onChange={event=>change('damage',event.target.checked)} /> Damage numbers</label>
+      </div>
+    </details>
+    <details className="inspector-group">
+      <summary>Motion and effects</summary>
+      <div className="settings-fields">
+        <SelectField name="Element" value={value.element} onChange={next=>change('element',next as CombatSettings['element'])}
+          options={[[ 'original','Original' ],...Object.keys(statusPalette).map(id=>[id,id[0].toUpperCase()+id.slice(1)] as const)]} />
+        <label>Seed<input className="number-field" type="number" min={0} max={4294967295}
+          value={value.seed ?? ''} placeholder={String(defaultSeed)}
+          onChange={event=>{const n=event.target.valueAsNumber;change('seed',Number.isFinite(n) ? n>>>0 : undefined)}} /></label>
+        {([
+          ['distance','Target distance',24,72,1],['attackRate','Attack rate',0.5,2,.05],
+          ['hitStop','Hit-stop',0,2,.05],['knockback','Knockback',0,2,.05],
+          ['intensity','Particle count',0,2,.05],['lifetime','Particle life',0.25,2,.05],
+          ['scale','Spell size',0.5,1.6,.05],['lighting','Lighting',0,2,.05],
+        ] as const).map(([key,label,min,max,step])=>
+          <label key={key}>{label} <small>{value[key]}</small>
+            <input type="range" min={min} max={max} step={step} value={value[key]} onChange={event=>change(key,event.target.valueAsNumber)} />
+          </label>)}
+      </div>
+      <p className="mono layer-label">Preview and full export layers</p>
+      <div className="settings-fields toggle-fields">
+        {sceneLayers.map(layer=><label key={layer} className="glow-field">
+          <input type="checkbox" checked={value.layers.includes(layer)}
+            onChange={event=>change('layers',event.target.checked ? [...value.layers,layer] : value.layers.filter(item=>item!==layer))} />
+          {layer[0].toUpperCase()+layer.slice(1)}
+        </label>)}
+      </div>
+    </details>
+  </>
+}

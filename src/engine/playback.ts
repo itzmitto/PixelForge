@@ -1,7 +1,7 @@
 import { FPS } from './pixels.ts'
 
-export function frameAt(elapsedMs: number, frames: number, loop: boolean) {
-  const index = Math.floor(elapsedMs * FPS / 1000)
+export function frameAt(elapsedMs: number, frames: number, loop: boolean, fps = FPS) {
+  const index = Math.floor(elapsedMs * fps / 1000)
   return loop ? index % frames : Math.min(index, frames - 1)
 }
 

@@ -47,8 +47,9 @@ export function combatStageStyle(effect: Effect, zoom = 1): CSSProperties | unde
 
 export function EffectCanvas({ effect, playing, loop = true, speed = 1, restart = 0, zoom = 1, gallery = false,
   characters = false, palette = effect.palette, shake = false, ref, onFrame, onEnd }: Props) {
+  const fps = 'program' in effect ? effect.fps ?? FPS : FPS
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const playback = useRef({ effect, restart: 0, elapsed: (effect.poster + 0.00001) * 1000 / FPS })
+  const playback = useRef({ effect, restart: 0, elapsed: (effect.poster + 0.00001) * 1000 / fps })
 
   const seek = useRef<(frame: number) => void>(() => {})
   useImperativeHandle(ref, () => frame => seek.current(frame), [])
@@ -69,11 +70,11 @@ export function EffectCanvas({ effect, playing, loop = true, speed = 1, restart 
     state.effect = effect
     let previous = -1
     let offset = ''
-    const total = effect.frames * 1000 / FPS
+    const total = effect.frames * 1000 / fps
 
     function draw(delta: number) {
-      state.elapsed += delta * speed
-      const nativeFrame = frameAt(state.elapsed, effect.frames, loop)
+      state.elapsed = Math.min(loop ? Infinity : total, state.elapsed + delta * speed)
+      const nativeFrame = frameAt(state.elapsed, effect.frames, loop, fps)
       const frame = gallery && delta > 0 ? nativeFrame - nativeFrame % 2 : nativeFrame
       if (loop) state.elapsed %= total
       if (frame !== previous) {
@@ -96,7 +97,7 @@ export function EffectCanvas({ effect, playing, loop = true, speed = 1, restart 
     }
 
     seek.current = frame => {
-      state.elapsed = (frame + 0.00001) * 1000 / FPS
+      state.elapsed = (Math.max(0, Math.min(effect.frames - 1, frame)) + 0.00001) * 1000 / fps
       draw(0)
     }
 
@@ -107,7 +108,7 @@ export function EffectCanvas({ effect, playing, loop = true, speed = 1, restart 
       seek.current = () => {}
       canvas.style.translate = ''
     }
-  }, [effect, playing, loop, speed, restart, onEnd, gallery, characters, palette, onFrame, shake])
+  }, [effect, playing, loop, speed, restart, onEnd, gallery, characters, palette, onFrame, shake, fps])
 
   return <canvas aria-hidden="true" ref={canvasRef} width={effect.size[0]} height={effect.size[1]} style={{ scale: zoom }} />
 }
