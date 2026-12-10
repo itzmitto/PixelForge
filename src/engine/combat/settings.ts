@@ -1,4 +1,5 @@
-import type { Armor } from '../../characters/knights.ts'
+import type { Armor } from '../../characters/armor.ts'
+import type { CharacterView } from '../../characters/knights.ts'
 import type { WeaponTuning } from '../../weapons/geometry.ts'
 import type { ClipId } from '../../characters/animations/catalog.ts'
 import type { KnightId } from '../../characters/knights.ts'
@@ -43,6 +44,7 @@ export interface CombatSettings {
   animation: ClipId | 'action'
   target: TargetId
   facing: 'right' | 'left'
+  view?: CharacterView
   showActor: boolean
   showTarget: boolean
   ground: boolean

@@ -3,11 +3,14 @@ import { ink } from '../engine/painter.ts'
 import type { Painter } from '../engine/painter.ts'
 import { ease, pointMix } from '../engine/combat.ts'
 import type { Curve } from '../engine/combat.ts'
+import type { Body } from '../characters/armor.ts'
+import type { CharacterView } from '../characters/knights.ts'
 import { clamp, mix } from '../engine/shapes.ts'
 
 type XY = readonly [number, number]
 export type Pose = {
   root: number; hip: XY; chest: XY; elbow: XY; hand: XY; rear: XY; frontFoot: XY; backFoot: XY
+  build?: Body; view?: CharacterView; cloth?: XY
   turn?: number; hipTurn?: number; look?: number; rearDepth?: number; roll?: number
 }
 export type PoseTiming = {
@@ -35,7 +38,8 @@ export function poseAt(keys: readonly PoseKey[], t: number): Pose {
     mix(from[1], to[1], q) - Math.sin(Math.PI * q) * step,
   ]
   return {
-    root, hip: pointMix(A.hip, B.hip, u), chest: pointMix(A.chest, B.chest, u),
+    root, build:B.build ?? A.build, view:B.view ?? A.view,
+    cloth:pointMix(A.cloth ?? [0,0],B.cloth ?? [0,0],u), hip: pointMix(A.hip, B.hip, u), chest: pointMix(A.chest, B.chest, u),
     elbow: pointMix(A.elbow, B.elbow, u), hand: pointMix(A.hand, B.hand, u), rear: pointMix(A.rear, B.rear, u),
     frontFoot: foot(A.frontFoot, B.frontFoot, timing?.step?.[0]),
     backFoot: foot(A.backFoot, B.backFoot, timing?.step?.[1]),

@@ -3,249 +3,318 @@ import type { RGB, RGBA } from '../engine/painter.ts'
 import { add3, link, solveLimb, sub3, yaw } from '../engine/combat.ts'
 import type { Vec3 } from '../engine/combat.ts'
 import { clamp, mix } from '../engine/shapes.ts'
-import type { Armor } from '../characters/knights.ts'
+import { getArmor, materialRamps } from '../characters/armor.ts'
+import type { CharacterArmor, Material } from '../characters/armor.ts'
+import type { CharacterView } from '../characters/knights.ts'
 import type { Pose } from './combat-actor.ts'
 
-const palettes = {
-  steel: ['#263144', '#3d5365', '#648394', '#a8c0c6', '#e6ebe1'],
-  soot: ['#202332', '#343749', '#4c4e60', '#667182', '#a1afb1'],
-  leather: ['#2b2026', '#513236', '#764838', '#a3654b', '#ce9570'],
-  cloth: ['#142e3d', '#184953', '#23636a', '#3b8280', '#6eb19b'],
-  brass: ['#422c29', '#704636', '#ac7546', '#e3b46c', '#ffe4a0'],
-  helm: ['#263144', '#405467', '#6c8797', '#abc0c5', '#f4eee0'],
-  plate: ['#263144', '#405467', '#648394', '#a5bcbc', '#e8ecdf'],
-  boot: ['#202737', '#3b475a', '#576c7b', '#869fa9', '#bed2cf'],
-} as const
-type Material = keyof typeof palettes
-const tones = new Map(Object.entries(palettes).map(([m, colors]) => [m, colors.map(ink)]))
-const armorTones = new WeakMap<Armor, { metal: RGBA[]; cloth: RGBA[] }>()
-const outline = ink('#131822'), seam = ink('#273447'), visor = ink('#172532')
-const eye = ink('#9befe0'), rivet = ink('#d9ad62'), vent = ink('#263644')
-const torsoLength = 13
-const thigh = 9.5, shin = 9.5, upper = 10.1, forearm = 10.3
+const viewAngles = { 'three-quarter':0,side:.46,front:-1.22,rear:1.55 } satisfies Record<CharacterView,number>
+export const viewAngle = (view?: CharacterView) => viewAngles[view ?? 'three-quarter']
+const jointLine = (a: Vec3, b: Vec3, t: number): Vec3 => [mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)]
+const axisAngle = (a: Vec3, b: Vec3) => Math.atan2(b[1]-a[1],b[0]-a[0])
+const plateAngle = (a: Vec3, b: Vec3) => Math.atan2(a[0]-b[0],b[1]-a[1])
 const local = (v: readonly [number, number], z = 0): Vec3 => [v[0], v[1], z]
 
 function skeleton(pose: Pose) {
+  const b = pose.build ?? getArmor().body
+  const angle = viewAngle(pose.view)
   const lean = pose.chest[0] - pose.hip[0]
-  const turn = 0.47 + (pose.turn ?? 0) - Math.max(-0.3, Math.min(0.35, (pose.hand[0] - 12) * 0.026))
-  const hipTurn = 0.36 + (pose.hipTurn ?? 0) - lean * 0.016
-  const pelvis: [number, number, number] = [pose.hip[0], pose.hip[1], 0]
-  const sides = [1, -1] as const
-  const ankles = [local(pose.frontFoot, 3.8), local(pose.backFoot, -3.8)]
-  const sockets = sides.map(side => yaw([0, 0.35, side * 3.9], hipTurn))
-  ankles.forEach((ankle, i) => {
-    const offset = sockets[i]
-    const horizontal = Math.hypot(pelvis[0] + offset[0] - ankle[0], offset[2] - ankle[2])
-    if (horizontal < thigh + shin - 0.35) {
-      const rise = Math.sqrt((thigh + shin - 0.35) ** 2 - horizontal ** 2)
-      pelvis[1] = Math.max(pelvis[1], ankle[1] - rise - offset[1])
-    }
+  const turn = .47 + (pose.turn ?? 0) - clamp((pose.hand[0]-12)*.026,-.3,.35)
+  const hipTurn = .36 + (pose.hipTurn ?? 0) - lean*.016
+  const height = b.height
+  const legLength = height*b.legs
+  const armLength = height*b.arms
+  const thigh = 9.8*legLength, shin = 9.7*legLength
+  const feetY = Math.max(pose.frontFoot[1],pose.backFoot[1])
+  const hipY = feetY+(pose.hip[1]-feetY)*legLength
+  const pelvis: Vec3 = [pose.hip[0],hipY,0]
+  const sides = [1,-1] as const
+  const ankles = [local(pose.frontFoot,3.8*b.pelvis),local(pose.backFoot,-3.8*b.pelvis)]
+  const sockets = sides.map(side => yaw([0,.35,side*3.9*b.pelvis],hipTurn))
+  let groundHip = hipY
+  ankles.forEach((ankle,i) => {
+    const [x,y,z] = sockets[i]
+    const stride = Math.hypot(pelvis[0]+x-ankle[0],z-ankle[2])
+    if (stride < thigh+shin-.35) groundHip = Math.max(groundHip,ankle[1]-Math.sqrt((thigh+shin-.35)**2-stride*stride)-y)
   })
-  const chest = link(pelvis, [pelvis[0] + lean, pelvis[1] + pose.chest[1] - pose.hip[1], 0], torsoLength)
-  const spine = link(pelvis, chest, 5)
-  const tilt = Math.atan2(chest[0] - pelvis[0], pelvis[1] - chest[1])
-  const neck = add3(chest, [Math.sin(tilt) * 4, -4.5, 0])
-  const nod = tilt * 0.3 + (pose.look ?? 0)
-  const head = add3(neck, [Math.sin(nod) * 4, -4.9, 0.25])
-  const shoulders = sides.map(side => add3(chest, yaw([-0.65, -0.8, side * 5.7], turn)))
-  const hands = [local(pose.hand, 4.8), local(pose.rear, pose.rearDepth ?? -4)]
-  const arms = sides.map((side, i) => {
+  const hips: Vec3 = [pelvis[0],groundHip,0]
+  const chest = link(hips,[hips[0]+lean,hips[1]+pose.chest[1]-pose.hip[1],0],13*height*b.torso)
+  const tilt = Math.atan2(chest[0]-hips[0],hips[1]-chest[1])
+  const neck = add3(chest,[Math.sin(tilt)*4,-4.5*height,0])
+  const nod = tilt*.36+(pose.look ?? 0)
+  const head = add3(neck,[Math.sin(nod)*4,-4.9*b.head*height,.25])
+  const shoulders = sides.map(side => add3(chest,yaw([-.65,-.8,side*5.7*b.shoulders],turn)))
+  const reach = (v: Pose['hand'], z: number) => local([
+    pose.chest[0]+(v[0]-pose.chest[0])*Math.sqrt(armLength),
+    chest[1]+(v[1]-pose.chest[1])*armLength,
+  ],z)
+  const hands = [reach(pose.hand,4.8*b.shoulders),reach(pose.rear,(pose.rearDepth ?? -4)*b.shoulders)]
+  const arms = sides.map((side,i) => {
     const shoulder = shoulders[i]
-    const pole = i === 0 ? sub3(local(pose.elbow, 7.4), shoulder) : yaw([-2.4, 5, side * 3.7], turn)
-    return solveLimb(shoulder, hands[i], pole, upper, forearm)
+    const pole = i===0 ? sub3(reach(pose.elbow,7.4*b.shoulders),shoulder) : yaw([-2.4,5,side*3.7],turn)
+    return solveLimb(shoulder,hands[i],pole,10.1*armLength,10.3*armLength)
   })
-  const legs = sockets.map((socket, i) => solveLimb(add3(pelvis, socket), ankles[i], yaw([6, 1, sides[i] * 2], hipTurn), thigh, shin))
-  const feet = legs.map(leg => add3(leg.end, yaw([1.5, 0.15, 0], hipTurn)))
-  const cape = add3(chest, [-4.3, -3.6, -6.9])
+  const legs = sockets.map((socket,i) => solveLimb(add3(hips,socket),ankles[i],yaw([6,1,sides[i]*2],hipTurn),thigh,shin))
   const roll = pose.roll ?? 0
-  const rotate = (joint: Vec3): Vec3 => {
-    const x = joint[0] - pelvis[0], y = joint[1] - pelvis[1]
-    return [pelvis[0] + x * Math.cos(roll) - y * Math.sin(roll), pelvis[1] + x * Math.sin(roll) + y * Math.cos(roll), joint[2]]
+  const project = (point: Vec3): Vec3 => {
+    const [x,y,z] = point
+    const px=x-hips[0],py=y-hips[1]
+    return add3(hips,yaw([px*Math.cos(roll)-py*Math.sin(roll),px*Math.sin(roll)+py*Math.cos(roll),z],angle))
   }
-  const limbs = (limbs: typeof arms) => limbs.map(limb => ({
-    start: rotate(limb.start), joint: rotate(limb.joint), end: rotate(limb.end),
-  }))
-  const finalArms = roll ? limbs(arms) : arms
+  const limbs = (limbs: typeof arms) => limbs.map(limb => ({start:project(limb.start),joint:project(limb.joint),end:project(limb.end)}))
+  const finalArms = limbs(arms)
   return {
-    root: Math.round(pose.root), pelvis, spine: rotate(spine), chest: rotate(chest), neck: rotate(neck), head: rotate(head),
-    arms: finalArms, legs: roll ? limbs(legs) : legs, feet: feet.map(rotate), turn, hipTurn, tilt: tilt + roll, nod: nod + roll, roll,
-    sockets: { weapon: finalArms[0].end, shield: finalArms[1].end, cape: rotate(cape) },
+    root:Math.round(pose.root), pelvis:hips, chest:project(chest), neck:project(neck),head:project(head),
+    arms:finalArms,legs:limbs(legs),
+    feet:legs.map(leg => project(add3(leg.end,yaw([1.45*b.feet,-.12,0],hipTurn)))),
+    turn:turn+angle,hipTurn:hipTurn+angle,nod:nod+roll,roll,
+    sockets:{weapon:finalArms[0].end,shield:finalArms[1].end,cape:project(add3(chest,[-4.7,-2.8,-1.7]))},
   }
 }
-
 const rigs = new WeakMap<Pose, ReturnType<typeof skeleton>>()
 export function solveKnight(pose: Pose) {
   let rig = rigs.get(pose)
-  if (!rig) {
-    rig = skeleton(pose)
-    rigs.set(pose, rig)
-  }
+  if (!rig) { rig=skeleton(pose);rigs.set(pose,rig) }
   return rig
 }
 
+type Surface = 'armor' | 'trim' | 'leather' | 'cloth' | 'fabric' | 'mail' | 'bone' | 'face' | 'ember'
+type Shape = 'round' | 'box' | 'bevel' | 'taper' | 'peak'
+type Detail = 'helm' | 'breast' | 'lame' | 'bracer' | 'belt' | 'fold' | 'feather' | 'crack' | 'scale' | 'none'
 type Part = {
-  center: Vec3; rx: number; ry: number; radiusZ: number; c: number; s: number
-  depthSlope: number; material: Material; squared: boolean; turn: number
+  center: Vec3; rx: number; ry: number; rz: number; c: number; s: number
+  slope: number; surface: Surface; shape: Shape; turn: number; detail: Detail
 }
 let depths = new Float32Array(0)
 let colors: (RGBA | undefined)[] = []
+const outline = ink('#161626'), seam = ink('#262433')
+const cavity = ink('#191620')
+const skin = ['#30202b','#4d3234','#875849','#b38266','#dec0a0'].map(ink)
+const pigments = new WeakMap<CharacterArmor, Record<Surface,RGBA[]>>()
+
+function getPigments(armor: CharacterArmor) {
+  let palette = pigments.get(armor)
+  if (!palette) {
+    palette = {
+      armor:armor.metal.map(ink),trim:armor.trimRamp.map(ink),leather:armor.leatherRamp.map(ink),
+      cloth:armor.cloth.map(ink),fabric:armor.fabricRamp.map(ink),
+      mail:materialRamps.mail.map(ink),bone:materialRamps.bone.map(ink),face:skin,
+      ember:[ink(armor.visor),ink(armor.visor),ink(armor.visor),ink(armor.visor),ink(armor.visor)],
+    }
+    pigments.set(armor,palette)
+  }
+  return palette
+}
 
 class KnightRaster {
   parts: Part[] = []
-
-  volume(center: Vec3, rx: number, ry: number, radiusZ: number, a: number, material: Material, squared = false, turn = 0, depthSlope = 0) {
-    this.parts.push({ center, rx, ry, radiusZ, c: Math.cos(a), s: Math.sin(a), material, squared, turn, depthSlope })
+  volume(center: Vec3, rx: number, ry: number, rz: number, angle: number, surface: Surface, shape: Shape = 'round', detail: Detail = 'none', turn = 0, slope = 0) {
+    this.parts.push({ center,rx,ry,rz,c:Math.cos(angle),s:Math.sin(angle),surface,shape,detail,turn,slope })
   }
 
-  bone(a: Vec3, b: Vec3, width: number, material: Material, extend = 0.7) {
-    const dx = b[0] - a[0], dy = b[1] - a[1]
-    this.volume([mix(a[0], b[0], 0.5), mix(a[1], b[1], 0.5), mix(a[2], b[2], 0.5)],
-      Math.max(1, Math.hypot(dx, dy) / 2 + extend), width, width * 0.88,
-      Math.atan2(dy, dx), material, true, 0, (b[2] - a[2]) / 2)
+  bone(a: Vec3, b: Vec3, width: number, surface: Surface, shape: Shape = 'bevel', detail: Detail = 'none', extension = .55) {
+    this.volume(jointLine(a,b,.5),Math.max(.7,Math.hypot(b[0]-a[0],b[1]-a[1])/2+extension),width,width*.82,
+      axisAngle(a,b),surface,shape,detail,0,(b[2]-a[2])/2)
   }
 
-  render(p: Painter, root: number, opacity: number, attachments: readonly { grip: Vec3; draw?: (p: Painter) => void }[], armor?: Armor, body = true) {
-    let profile = armor && armorTones.get(armor)
-    if (armor && !profile) {
-      profile = { metal: armor.metal.map(ink), cloth: armor.cloth.map(ink) }
-      armorTones.set(armor, profile)
-    }
-    const bounds = this.parts.map(({ center: [x, y], c, s, rx, ry }) => {
-      const w = Math.abs(c) * rx + Math.abs(s) * ry, h = Math.abs(s) * rx + Math.abs(c) * ry
-      return [Math.ceil(x - w), Math.ceil(y - h), Math.floor(x + w), Math.floor(y + h)]
+  render(p: Painter, root: number, opacity: number, attachments: readonly { grip: Vec3; draw?: (p: Painter) => void }[], armor: CharacterArmor, body: boolean) {
+    const palette = getPigments(armor)
+    const bounds = this.parts.map(({center:[x,y],c,s,rx,ry}) => {
+      const w=Math.abs(c)*rx+Math.abs(s)*ry,h=Math.abs(s)*rx+Math.abs(c)*ry
+      return [Math.ceil(x-w),Math.ceil(y-h),Math.floor(x+w),Math.floor(y+h)]
     })
-    const left = Math.min(...bounds.map(b => b[0])) - 1, top = Math.min(...bounds.map(b => b[1])) - 1
-    const w = Math.max(...bounds.map(b => b[2])) - left + 2, h = Math.max(...bounds.map(b => b[3])) - top + 2
-    const length = w * h
-    if (depths.length < length) {
-      depths = new Float32Array(length)
-      colors = new Array(length)
-    }
-    depths.fill(-Infinity, 0, length)
-    colors.fill(undefined, 0, length)
-    for (const [i, part] of this.parts.entries()) {
-      const { center: [cx, cy, cz], c, s, rx, ry, radiusZ, depthSlope, material, squared, turn } = part
-      const customMetal = material === 'plate' || material === 'helm' || material === 'steel' || material === 'boot'
-      const palette = (customMetal ? profile?.metal : material === 'cloth' ? profile?.cloth : undefined) ?? tones.get(material)!
-      const [x0, y0, x1, y1] = bounds[i]
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-        const dx = x - cx, dy = y - cy, u = (dx * c + dy * s) / rx, v = (dy * c - dx * s) / ry
-        const d = squared ? u ** 4 + v ** 4 : u * u + v * v
-        if (d > 1) continue
-        const nz = Math.sqrt(1 - d), z = cz + nz * radiusZ + u * depthSlope + turn * u * 1.9
-        const index = (y - top) * w + x - left
-        if (z < depths[index]) continue
-        const nx = u * c - v * s, ny = u * s + v * c
-        let tone = Math.min(4, Math.floor(clamp(0.23 + (-nx * 0.46 - ny * 0.51 + nz * 0.53) * 0.94) * 5))
-        let color: RGBA | undefined
-        if (material === 'helm') {
-          const face = u + turn * 0.36
-          if (v > -0.22 && v < 0.12 && face > -0.24 && d < 0.95) color = visor
-          if (v > -0.17 && v < 0.03 && face > 0.32 && face < 0.63) color = armor ? ink(armor.visorLight===0 ? '#172532' : armor.visor) : eye
-          if (v > 0.29 && face > 0.36 && d < 0.82 && (y & 1) === 0) color = vent
-          if (v < -0.51 && Math.abs(face + 0.22) < 0.43 && d < 0.86) tone = 4
-        } else if (material === 'plate') {
-          const ridge = u - turn * 0.44
-          if (v > 0.39 + Math.abs(ridge) * 0.25) tone = Math.max(0, tone - 1)
-          if (Math.abs(ridge + 0.27) < 0.13 && v < 0.48) tone = Math.max(3, tone)
-          if (Math.abs(u + 0.60) < 0.12 && Math.abs(v + 0.32) < 0.16) color = rivet
-        } else if (material === 'steel' && squared && v < -0.45 && v > -0.68 && Math.abs(u) < 0.76) {
-          tone = Math.min(4, tone + 1)
-        } else if (material === 'cloth' && Math.sin(u * 7 + v * 8) > 0.63) {
-          tone = Math.max(0, tone - 1)
-        } else if (material === 'boot' && u > 0.25 && v < 0) {
-          tone = Math.min(4, tone + 1)
+    const left=Math.min(...bounds.map(b=>b[0]))-1,top=Math.min(...bounds.map(b=>b[1]))-1
+    const w=Math.max(...bounds.map(b=>b[2]))-left+2,h=Math.max(...bounds.map(b=>b[3]))-top+2
+    const length=w*h
+    if (depths.length<length) { depths=new Float32Array(length);colors=new Array(length) }
+    depths.fill(-Infinity,0,length)
+    colors.fill(undefined,0,length)
+    for (const [i,part] of this.parts.entries()) {
+      const {center:[cx,cy,cz],c,s,rx,ry,rz,surface,shape,detail,turn,slope}=part
+      const [x0,y0,x1,y1]=bounds[i]
+      const metal = surface==='armor' || surface==='trim'
+      const material: Material = surface==='armor' ? armor.material : surface==='trim' ? 'gold' :
+        surface==='fabric' || surface==='face' || surface==='ember' ? 'cloth' : surface
+      const shine = material==='bone' || material==='cloth' || material==='leather' || material==='stone' ? .49 : .99-armor.roughness*.46
+      const side = Math.sin(turn)
+      const rear = side>.78
+      for (let y=y0;y<=y1;y++) for (let x=x0;x<=x1;x++) {
+        const dx=x-cx,dy=y-cy,u=(dx*c+dy*s)/rx,v=(dy*c-dx*s)/ry
+        const au=Math.abs(u),av=Math.abs(v)
+        const d=shape==='box' ? u**4+v**4 :
+          shape==='bevel' ? Math.max(au,av,(au+av)*.67) :
+          shape==='taper' ? Math.max(av,au/(.78-v*.21),(au+av)*.59) :
+          shape==='peak' ? Math.max(av,au/(.81+v*.54),(au+av)*.62) : u*u+v*v
+        if (d>1) continue
+        const nz=Math.sqrt(1-d),z=cz+nz*rz+u*slope+side*u*1.1
+        const index=(y-top)*w+x-left
+        if (z<depths[index]) continue
+        const nx=u*c-v*s,ny=u*s+v*c
+        const light=-nx*.44-ny*.56+nz*.43
+        let tone=Math.floor(clamp(.22+light*(.72+shine*.27))*4.99)
+        const pu=Math.round(u*rx),pv=Math.round(v*ry)
+        const weave=(pu+pv)&3
+        let pigment: RGBA | undefined
+        if (d>.8 && light>.57 && metal) tone=Math.max(tone,3+Number(shine>.75))
+        if (material==='mail') {
+          const ring=(pu+2*(pv&1)+8)%4
+          tone=Math.max(0,Math.min(4,tone+(ring===0 && (pv&1)===0 ? 1 : ring===2 ? -2 : -1)))
+        } else if (material==='cloth' || material==='leather') {
+          if (weave===0 && tone>1) tone--
+          if (detail==='fold' && (au>.22 && au<.37 || au>.66 && au<.78)) tone=Math.max(0,tone-1)
+        } else if (material==='stone' || material==='crystal' || material==='magic') {
+          if (u+v*.53>.13 && u-v*.32<.48) tone=Math.max(1,tone-1)
+          if (weave===1 && (material==='stone' || material==='magic') && d>.45) tone=Math.max(0,tone-1)
         }
-        if (armor && material === 'cloth' && tone > 0 && ((x + y) & 3) === 0) tone--
-        depths[index] = z
-        colors[index] = color ?? palette[tone]
-      }
-    }
-    if (body) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const i = y * w + x, color = colors[i]
-      const overlap = depths[i - 1] > depths[i] + 4.1 || depths[i - w] > depths[i] + 4.1
-      if (color) p.plot(left + root + x, top + y, overlap ? seam : color, opacity)
-      else if ((x > 0 && colors[i - 1]) || (x + 1 < w && colors[i + 1]) || colors[i - w] || (y + 1 < h && colors[i + w])) {
-        p.plot(left + root + x, top + y, outline, opacity)
-      }
-    }
-    for (const { grip, draw } of attachments) draw?.(new class extends Painter {
-      override add(x: number, y: number, color: RGB | RGBA, strength: number) {
-        p.add(x, y, color, strength)
-      }
 
-      override plot(x: number, y: number, color: RGBA, alpha?: number) {
-        const i = x - root - left, j = y - top
-        if (i < 0 || j < 0 || i >= w || j >= h || depths[j * w + i] <= grip[2] + 0.9) p.plot(x, y, color, alpha)
+        if (detail==='helm') {
+          const face = u + side*.47
+          const mask = armor.visorStyle
+          const frontal = side<-.32
+          const eyeCenter = frontal ? .42 : .48
+          const eyeLine = v+.16-(mask==='split' ? (frontal ? Math.abs(face)*.13 : face*.16) : 0)
+          const aperture = frontal ? Math.abs(face+.39) : face
+          const isEye = frontal ? aperture>.15 && aperture<.66 : aperture>-.06 && aperture<.83
+          if (!rear && isEye && Math.abs(eyeLine)<(mask==='mask' ? .18 : .12)) {
+            pigment = cavity
+            const peak = frontal ? aperture : face
+            if (Math.abs(peak-eyeCenter)<.18 && armor.visorLight>.08) {
+              pigment = palette.ember[2]
+              if (armor.visorLight>1 && Math.abs(peak-eyeCenter)<.08) pigment=palette.trim[4]
+            }
+          }
+          if (!rear && v>.16 && v<.64 && face>-.05 && face<.7) {
+            if (mask==='grille' && (pu&1)===0 || mask==='split' && Math.abs(face-.25)<.09) pigment=cavity
+            if (mask==='beak' && v<.37) tone=Math.min(4,tone+1)
+            if (mask==='open') pigment=palette.face[Math.max(0,tone-1)]
+            if (mask==='mask' && v>.39 && (pu&1)===0) tone=Math.max(0,tone-2)
+          }
+          if (v<-.37 && Math.abs(u-side*.19+.22)<.14) tone=Math.min(4,tone+1)
+          if (armpoint(pu,pv,Math.round(-rx*.6),0)) pigment=palette.trim[2]
+        } else if (detail==='breast') {
+          const ridge = u - side*.39
+          const style = armor.chestStyle
+          if (v>.55-Math.abs(ridge)*.23) tone=Math.max(0,tone-1)
+          if (style==='fluted' || style==='forged') {
+            if (Math.abs(ridge+.29)<.11 || style==='fluted' && Math.abs(ridge-.24)<.1) tone=Math.min(4,tone+1)
+            if (Math.abs(v+.41-Math.abs(ridge)*.37)<.09) pigment=palette.trim[light>.42 ? 3 : 1]
+          }
+          if (style==='vestment' && Math.abs(ridge+.08)<.2) pigment=palette.trim[light>.38 ? 3 : 1]
+          if (style==='brigandine' && Math.abs(pu+2*(pv&1))%5===1 && pv%4===0) pigment=palette.trim[2]
+          if (style==='masonry' && (pv===1 || pu===-2 && pv<1 || pu===2 && pv>1)) tone=Math.max(0,tone-2)
+          if (!rear && armor.ornament!=='none' && armpoint(pu,pv,0,-1)) pigment=palette.trim[4]
+        } else if (detail==='lame' || detail==='bracer' || detail==='feather') {
+          if (v<-.42 && v>-.77 && au<.86) tone=Math.min(4,tone+1)
+          if (detail==='bracer' && (Math.abs(u-.43)<.12 || Math.abs(u+.5)<.1) || detail==='feather' && Math.abs(v+u*.36)<.16) tone=Math.min(4,tone+1)
+          if (detail==='lame' && armpoint(pu,pv,Math.round(-rx*.56),0)) pigment=palette.trim[3]
+        } else if (detail==='belt' && (pv===-1 || Math.abs(pu)===1 && pv===0)) pigment=palette.trim[3]
+        if (detail==='scale' || material==='scale') {
+          const tile=(pu+2*((pv>>1)&1)+64)%5
+          if ((pv&1) && tile>1) tone=Math.max(0,tone-1)
+          if (!(pv&1) && tile===1) tone=Math.min(4,tone+1)
+        }
+        if (metal && surface==='armor' && detail!=='helm') {
+          const gouge = Math.abs(v-u*.56+.12+(u>.16 ? .22 : 0))
+          if ((detail==='crack' || detail==='breast' && armor.chestStyle==='fractured') && gouge<.13 && au<.87) {
+            pigment = armor.visorLight>.08 && (weave!==0 || armor.visorLight>1) ? palette.ember[1] : cavity
+          } else if (armor.damage>.27 && au<armor.damage && Math.abs(v+u*.56+(i%3)*.33-.31)<.073 && (detail==='breast' || detail==='lame')) {
+            pigment=palette.armor[0]
+          } else if (armor.wear>.28 && weave===0 && d>.56 && d<.78 && ny<.11 && pu<-.2*rx) tone=Math.max(0,tone-1)
+        }
+        depths[index]=z
+        colors[index]=pigment ?? palette[surface][tone]
       }
-    }(p.raster, p.origin))
+    }
+    if (body) for (let y=0;y<h;y++) for (let x=0;x<w;x++) {
+      const i=y*w+x,color=colors[i]
+      const overlap=(x>0 && depths[i-1]>depths[i]+4.8 || y>0 && depths[i-w]>depths[i]+4.8)
+      if (color) p.plot(left+root+x,top+y,overlap ? seam : color,opacity)
+      else if ((x>0 && colors[i-1]) || (x+1<w && colors[i+1]) || colors[i-w] || colors[i+w]) p.plot(left+root+x,top+y,outline,opacity)
+    }
+    for (const {grip,draw} of attachments) draw?.(body ? new class extends Painter {
+      override add(x: number,y: number,color: RGB | RGBA,strength: number) { p.add(x,y,color,strength) }
+      override plot(x: number,y: number,color: RGBA,alpha?: number) {
+        const i=x-root-left,j=y-top
+        if (i<0 || j<0 || i>=w || j>=h || depths[j*w+i]<=grip[2]+.82) p.plot(x,y,color,alpha)
+      }
+    }(p.raster,p.origin) : p)
   }
 }
+function armpoint(u: number,v: number,x: number,y: number) { return u===x && v===y }
 
-export function renderKnight(p: Painter, pose: Pose, time: number, opacity: number, weapon?: (p: Painter) => void, offhand?: (p: Painter) => void, armor?: Armor, body = true) {
-  if (opacity <= 0) return
-  const { root, pelvis, chest: spine, neck, head, arms, legs, feet, sockets, turn, hipTurn, tilt, nod, roll } = solveKnight(pose)
-  const r = new KnightRaster()
-  const sail = Math.sin(time * 8) * 1.8 + Math.sin(time * 15) * 0.65
-  const momentum = Math.max(-6, Math.min(9, spine[0] - pelvis[0]))
-  const capeTop = sockets.cape
-  const cape = armor?.cape ?? 1
-  const capeMid = add3(pelvis, [-7 - momentum * 0.32, -2, -7.5])
-  const hem = add3(pelvis, [-11 - momentum * 0.76, 11 * cape - Math.abs(momentum) * 0.53 + sail, -8.7])
-  if (cape) {
-    r.bone(capeTop, capeMid, 4.6 * cape, 'cloth', 2)
-    r.bone(capeMid, hem, 4.5 * cape, 'cloth', 0.4)
-    r.bone(add3(capeTop, [1.6, 0, 0.6]), add3(hem, [2.4, -1, 0.9]), 2.8 * cape, 'cloth')
+function helmet(r: KnightRaster, a: CharacterArmor, head: Vec3, turn: number, nod: number) {
+  const n = a.body.head*Math.sqrt(a.body.height)
+  const at = (point: Vec3) => add3(head,yaw([point[0]*n,point[1]*n,point[2]*n],turn-.35))
+  const plate = (x: number,y: number,z: number,w: number,h: number,d: number,surface: Surface,shape: Shape, detail: Detail='none') =>
+    r.volume(at([x,y,z]),w*n,h*n,d*n,nod,surface,shape,detail,turn)
+  const bar = (a: Vec3,b: Vec3,w: number,s: Surface='trim') => r.bone(at(a),at(b),w*n,s,'bevel','none',.25)
+  if (a.helmetVisible===false) {
+    plate(0,0,0,3.35,4.3,3.5,'face','round','helm')
+    plate(-.8,-2,-.25,3,3,3.1,'leather','round')
+    return
+  }
+  const face: Surface = a.helmet==='skull' ? 'bone' : 'armor'
+  switch (a.helmet) {
+    case 'hood':
+    case 'veil':
+      plate(-.7,-1.6,-.18,5.1,a.helmet==='veil'?7.2:5.8,4.8,'cloth','peak')
+      plate(-1,2.2,0,4.5,2.3,4.4,'cloth','bevel','fold')
+      plate(1,1,1.1,3.75,3.18,4.25,'armor','taper','helm')
+      if (a.helmet==='veil') bar([-1,-5,2],[2,3,2],.54)
+      break
+    case 'executioner':
+      plate(-.2,-.9,0,5.15,5.4,4.5,'armor','box','helm')
+      plate(1.7,2.45,0,3.75,2.45,3.8,'armor','taper','helm')
+      bar([-3,-5,1],[-3,3,1],.72)
+      break
+    case 'open':
+    case 'skull':
+      plate(-.85,-1.9,-.15,4.45,3.45,4.22,face,'round')
+      plate(.3,1.35,.2,3.85,3.45,4.05,a.helmet==='skull'?'bone':'face','taper','helm')
+      bar([-2.9,-3,2],[-2.8,3,2],.8,a.helmet==='skull'?'bone':'trim')
+      if (a.helmet==='skull') {
+        bar([.2,3,2.5],[3.1,3.4,2.9],.65,'bone')
+        bar([-2.5,-4,-1],[-4.3,-7,-1],.8,'bone')
+      }
+      break
+    case 'dragon':
+      plate(-.5,-.5,0,4.5,4.5,4.4,'armor','bevel','helm')
+      plate(2.45,1.7,.35,3.6,2.9,3.6,'armor','taper','helm')
+      bar([-2,-2,2],[-6,-6.8,1],1.22)
+      bar([-1,-3,-1],[-4.8,-8,-2],.92)
+      bar([.1,1.6,3],[3.8,2,2.1],.65)
+      break
+    default: {
+      const pointed = a.helmet==='spire' || a.helmet==='gothic' || a.helmet==='bascinet'
+      plate(-.6,-1.45,-.18,4.55,pointed?5.7:4.7,4.2,'armor',pointed?'peak':'bevel','helm')
+      plate(1.25,1.65,.3,pointed?4:4.3,2.9,3.7,'armor','taper','helm')
+      bar([-3,-2,2],[-3,2.3,2],.66)
+    }
   }
 
-  for (const [i, leg] of legs.entries()) {
-    const material = i === 0 ? 'steel' : 'soot'
-    r.bone(leg.start, leg.joint, 2.85, material)
-    r.volume(leg.joint, 2.55, 2.4, 2.45, tilt, material, true)
-    r.bone(leg.joint, leg.end, 2.05, material)
-    r.volume(feet[i], 3.7*(armor?.boots ?? 1), 1.25, 1.95, roll, 'boot', true)
+  switch (a.helmet) {
+    case 'crest':
+      bar([-1,-4,-.7],[-4.8,-9,-.7],1.85,'fabric')
+      bar([-4.4,-8.2,-.7],[-10,-6.6,-.7],1.55,'fabric')
+      break
+    case 'crown':
+      bar([-3.8,-2.6,.6],[3.4,-2.8,.5],.8)
+      for (const [x,z,h] of [[-3.6,1.8,-7.2],[.4,3.4,-8.8],[3.3,.4,a.wear>.5?-5.1:-7.9],[-1.3,-2.9,-7.15]]) bar([x,-3,z],[x*1.13,h,z],.79)
+      break
+    case 'horns':
+    case 'antlers':
+      for (const side of [-1,1]) {
+        bar([-2,-2,side*3.4],[-5.1,-5.7,side*5.5],1.18,a.helmet==='horns'?'armor':'bone')
+        bar([-5.1,-5.7,side*5.5],[-5.8,-9.6,side*6.7],.86)
+        if (a.helmet==='antlers') bar([-4.9,-5.5,side*5.3],[-1.8,-9.5,side*7.4],.66,'bone')
+      }
+      break
+    case 'halo':
+      for (const [first,second] of [[[-5.8,-.4,-2],[-5.5,-5.3,-2]],[[-5.5,-5.3,-2],[-2.7,-8,-2]],[[-2.7,-8,-2],[2.5,-8.5,-2]],[[2.5,-8.5,-2],[5.1,-6,-2]],[[5.1,-6,-2],[6.3,-1,-2]]] as [Vec3,Vec3][]) bar(first,second,.75)
+      break
+    case 'spire':
+      bar([-1,-3,0],[.4,-11.2,0],1.05)
+      bar([.3,-8,0],[3.6,-6.8,0],.6)
+      break
   }
-  r.bone(pelvis, spine, 4.2, 'soot')
-  r.volume(add3(pelvis, [0, -0.6, 0]), 5.65, 3.65, 4, tilt * 0.38, 'soot', true, hipTurn)
-  r.volume(add3(pelvis, [0.2, -1.35, 3]), 5.9, 1.25, 1.75, tilt * 0.4, 'leather', true, hipTurn)
-  r.volume(add3(pelvis, [1.1, -1.2, 4.9]), 1.65, 1.15, 0.85, tilt * 0.4, 'brass', true)
-  r.volume(add3(spine, [0, 1.55, 0.5]), (5.55 + Math.abs(Math.sin(turn)) * 1.5)*(armor?.chest ?? 1), 6.7, 4.25, tilt, 'plate', true, turn)
-  r.bone(spine, neck, 2.8, 'soot')
-  r.volume(add3(neck, [-0.25, 1, 1.6]), 4.15, 1.55, 3.5, tilt, 'cloth', true)
-  r.volume(add3(head, [0.8, 2.15, 0.55]), 4.9, 3.35, 3.6, nod, 'helm', true, turn * 0.42)
-  r.volume(add3(head, [-0.55, -0.7, 0.33]), 5.05, 4.25, 4, nod, 'helm', false, turn * 0.42)
-  r.volume(add3(head, [-3.6, -1.2, 3.45]), 1.05, 2.85, 0.75, nod, 'steel', true)
-  r.volume(add3(head, [-3.6, 1.25, 3.9]), 0.85, 0.75, 0.68, nod, 'brass')
-
-  const ornament = (a: Vec3, b: Vec3, width: number, material: Material = 'steel') =>
-    r.bone(add3(head, a), add3(head, b), width, material, 0)
-  switch (armor?.helmet) {
-    case 'crest': ornament([-2,-2,-1], [-7,-9,-2], 2.6, 'cloth'); ornament([-6,-8,-2], [-12,-6,-2], 1.8, 'cloth'); break
-    case 'crown': for (const x of [-4, 0, 4]) ornament([x,-3,1], [x*1.3,-8,1], 0.9); break
-    case 'horns': ornament([-4,-1,2], [-8,-7,2], 1.5); ornament([3,-2,-1], [7,-8,-1], 1.4); break
-    case 'halo': ornament([-6,-1,-3], [-5,-6,-3], 1.2, 'brass'); ornament([-5,-6,-3], [4,-7,-3], 1.1, 'brass'); ornament([4,-7,-3], [7,-2,-3], 1.2, 'brass'); break
-    case 'spire': ornament([-2,-2,0], [1,-11,0], 1.7); ornament([1,-7,0], [4,-5,0], 1, 'brass'); break
-    case 'antlers': for (const side of [-1, 1]) {
-      ornament([3*side,-2,-1], [7*side,-8,-1], 0.9, 'leather')
-      ornament([6*side,-7,-1], [5*side,-11,-1], 0.75, 'brass')
-      ornament([6*side,-7,-1], [9*side,-10,-1], 0.68, 'brass')
-    } break
-    case 'hood': ornament([-6,2,1], [-5,-3,1], 2, 'cloth'); ornament([-5,-3,0], [1,-8,0], 2.1, 'cloth'); break
-  }
-
-  for (const [i, arm] of arms.entries()) {
-    const material = i === 0 ? 'steel' : 'soot'
-    r.bone(arm.start, arm.joint, 2.5, material)
-    r.volume(add3(arm.start, [-0.15, -0.65, 0]), 3.75 * (armor?.shoulder ?? 1), 2.8, 3.35, tilt - 0.31, material, true)
-    r.volume(add3(arm.start, [-0.65, 1.25, 1.5]), 2.7, 1.05, 2.2, tilt - 0.32, 'brass', true)
-    r.volume(arm.joint, 2.1, 2.05, 1.9, 0, 'soot')
-    r.bone(arm.joint, arm.end, 1.98, material)
-    r.volume(arm.end, 1.95*(armor?.gauntlets ?? 1), 1.8, 1.95, 0, material, true)
-  }
-  if (armor?.belt) {
-    const [x,y] = pelvis
-    p.line([root+x-4,y],[root+x+4,y],armor.belt,1)
-  }
-  if (armor?.visorLight) p.glow(root+head[0]+2,head[1]+2,4,2,ink(armor.visor),armor.visorLight*.25*opacity)
-  r.render(p, root, opacity, [{ grip: arms[1].end, draw: offhand }, { grip: arms[0].end, draw: weapon }], armor, body)
 }

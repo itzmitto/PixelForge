@@ -1,28 +1,62 @@
-type Metal = readonly [string, string, string, string, string]
-export interface Armor {
-  name: string
-  metal: Metal
-  cloth: Metal
-  visor: string
-  helmet: 'closed' | 'crest' | 'crown' | 'horns' | 'halo' | 'spire' | 'antlers' | 'hood'
-  shoulder: number
-  cape: number
-  chest?: number
-  gauntlets?: number
-  boots?: number
-  belt?: string
-  visorLight?: number
-}
+import type { ClipId } from './animations/catalog.ts'
+import type { WeaponId } from '../weapons/catalog.ts'
 
+export const characterCategories = ['Knights','Heavy Knights','Paladins','Dark Knights','Warriors','Assassins','Rangers','Sorcerers','Necromancers','Guardians','Undead','Royal Champions','Boss Characters'] as const
+export const characterViews = ['three-quarter','side','front','rear'] as const
+export type CharacterView = typeof characterViews[number]
+type Entry = readonly [name: string, category: typeof characterCategories[number], armor: 'Light' | 'Medium' | 'Heavy' | 'Ceremonial', weapon: WeaponId, ...specialties: string[]]
+
+// Specialties describe the character's loadout; the combat editor accepts the entire arsenal.
 export const knights = {
-  iron: { name: 'Iron Knight', metal: ['#263144','#405467','#648394','#a5bcbc','#e8ecdf'], cloth: ['#142e3d','#184953','#23636a','#3b8280','#6eb19b'], visor: '#9befe0', helmet: 'closed', shoulder: 1, cape: 1 },
-  crimson: { name: 'Crimson Vanguard', metal: ['#351d2c','#69303b','#a34549','#df7462','#ffd0a1'], cloth: ['#321423','#561c2d','#8a283a','#b94145','#f06a57'], visor: '#ffcb70', helmet: 'crest', shoulder: 1.28, cape: 1.22 },
-  frost: { name: 'Frost Guardian', metal: ['#19243c','#30456a','#517fa1','#96d5df','#e5fbef'], cloth: ['#21334d','#344f75','#627ba1','#9cb0c7','#cfe4ee'], visor: '#eaffff', helmet: 'crown', shoulder: 1.16, cape: 0.78 },
-  obsidian: { name: 'Obsidian Sentinel', metal: ['#1e1828','#33263b','#57435b','#8b6370','#c39898'], cloth: ['#22121d','#301923','#51263a','#6e3447','#a45459'], visor: '#fa8356', helmet: 'horns', shoulder: 1.46, cape: 0 },
-  golden: { name: 'Golden Paladin', metal: ['#41283c','#754733','#b27840','#e6b95d','#fff3b4'], cloth: ['#4b344d','#78566c','#ad8490','#e3bcac','#fff0d6'], visor: '#fff2a1', helmet: 'halo', shoulder: 1.33, cape: 1.38 },
-  arcane: { name: 'Arcane Knight', metal: ['#231b44','#463369','#7154a0','#ac84dc','#efd2ff'], cloth: ['#261545','#3e205f','#6c3e87','#ae58be','#e78ee0'], visor: '#ff9dfa', helmet: 'spire', shoulder: 0.88, cape: 1.13 },
-  emerald: { name: 'Emerald Warden', metal: ['#182d32','#31534c','#497858','#83bd72','#d5eab0'], cloth: ['#142c2a','#244e3a','#386e42','#68914b','#a6c76b'], visor: '#dbff94', helmet: 'antlers', shoulder: 1.04, cape: 0.82 },
-  shadow: { name: 'Shadow Crusader', metal: ['#161528','#262238','#403c58','#69728e','#adb5d2'], cloth: ['#100e20','#201831','#352444','#5a345e','#8b5483'], visor: '#ff87ad', helmet: 'hood', shoulder: 0.78, cape: 1.53 },
-} as const satisfies Record<string, Armor>
+  iron: ['Iron Knight','Knights','Medium','longsword','Longswords','Shields'],
+  crimson: ['Crimson Vanguard','Warriors','Heavy','greatsword','Greatswords','Axes'],
+  frost: ['Frost Guardian','Guardians','Heavy','spear','Spears','Shields'],
+  obsidian: ['Obsidian Sentinel','Dark Knights','Heavy','battleaxe','Axes','Hammers'],
+  golden: ['Golden Paladin','Paladins','Heavy','holyhammer','Hammers','Shields'],
+  arcane: ['Arcane Knight','Knights','Medium','firestaff','Staffs','Longswords'],
+  emerald: ['Emerald Warden','Rangers','Medium','longbow','Bows','Spears'],
+  shadow: ['Shadow Crusader','Dark Knights','Medium','flameblade','Greatswords','Daggers'],
+
+  'obsidian-executioner': ['Obsidian Executioner','Dark Knights','Heavy','executioner','Axes','Greatswords','Hammers'],
+  'golden-sovereign': ['Golden Sovereign','Royal Champions','Heavy','longsword','Longswords','Shields','Staffs'],
+  'crimson-revenant': ['Crimson Revenant','Undead','Medium','flameblade','Greatswords','Axes'],
+  'ashen-wanderer': ['Ashen Wanderer','Knights','Medium','longsword','Longswords','Crossbows','Shields'],
+  'moonlit-guardian': ['Moonlit Guardian','Paladins','Medium','halberd','Halberds','Longswords','Shields'],
+  'dragonblood-champion': ['Dragonblood Champion','Royal Champions','Heavy','greatsword','Greatswords','Spears','Axes'],
+  'iron-colossus': ['Iron Colossus','Heavy Knights','Heavy','warhammer','Hammers','Greatswords','Shields'],
+  'cathedral-sentinel': ['Cathedral Sentinel','Heavy Knights','Heavy','halberd','Halberds','Hammers','Shields'],
+  'bronze-warlord': ['Bronze Warlord','Warriors','Heavy','battleaxe','Axes','Spears','Shields'],
+  'frostbound-sentinel': ['Frostbound Sentinel','Guardians','Heavy','spear','Spears','Greatswords','Shields'],
+  'mountain-bastion': ['Mountain Bastion','Guardians','Heavy','warhammer','Hammers','Axes','Shields'],
+  'ruined-titan': ['Ruined Titan','Boss Characters','Heavy','greatsword','Greatswords','Hammers','Halberds'],
+  'hollow-blade': ['Hollow Blade','Assassins','Light','shadowdagger','Daggers','Crossbows'],
+  'raven-duelist': ['Raven Duelist','Warriors','Light','katana','Longswords','Daggers'],
+  'ember-assassin': ['Ember Assassin','Assassins','Light','twins','Daggers','Crossbows'],
+  'silver-ranger': ['Silver Ranger','Rangers','Light','longbow','Bows','Crossbows','Daggers'],
+  'graveborn-sorcerer': ['Graveborn Sorcerer','Necromancers','Ceremonial','scythe','Scythes','Staffs','Wands'],
+  'astral-arcanist': ['Astral Arcanist','Sorcerers','Ceremonial','firestaff','Staffs','Wands'],
+  'sunfire-hierophant': ['Sunfire Hierophant','Paladins','Ceremonial','holyhammer','Hammers','Staffs','Shields'],
+  'voidbound-warlock': ['Voidbound Warlock','Sorcerers','Ceremonial','firestaff','Staffs','Wands','Scythes'],
+  'fallen-monarch': ['Fallen Monarch','Boss Characters','Heavy','greatsword','Greatswords','Longswords','Shields'],
+  'abyssal-juggernaut': ['Abyssal Juggernaut','Boss Characters','Heavy','warhammer','Hammers','Axes','Greatswords'],
+  'bone-legion-champion': ['Bone Legion Champion','Undead','Medium','spear','Spears','Axes','Shields'],
+  'eternal-flame-warden': ['Eternal Flame Warden','Boss Characters','Heavy','halberd','Halberds','Staffs','Greatswords'],
+} as const satisfies Record<string, Entry>
 
 export type KnightId = keyof typeof knights
+export const characterIds = Object.keys(knights) as KnightId[]
+export const legacyCharacterIds = ['iron','crimson','frost','obsidian','golden','arcane','emerald','shadow'] as const
+export const characterFavorite = (id: KnightId) => 'character-' + id
+
+export const characterPreviews = {
+  idle: 'Idle',
+  walking: 'Walking',
+  running: 'Running',
+  combatIdle: 'Combat idle',
+  sword: 'Attack',
+  staff: 'Casting',
+  damage: 'Hit reaction',
+  death: 'Death',
+  equipment: 'Equipment',
+} as const satisfies Record<ClipId & ('idle' | 'walking' | 'running' | 'combatIdle' | 'sword' | 'staff' | 'damage' | 'death') | 'equipment', string>
+export type CharacterPreview = keyof typeof characterPreviews
