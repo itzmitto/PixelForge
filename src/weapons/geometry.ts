@@ -64,12 +64,17 @@ export function gem(x: number, y: number, r: number, material: Material): Shape[
   return bevel(material, [x-r,y], [x-1,y-r*0.8], [x+r*0.54,y-r*0.56], [x+r,y], [x+1,y+r*0.8], [x-r*0.66,y+r*0.48])
 }
 
-export function drawGear(p: Painter, gear: Gear, hand: Point, angle: number, opacity: number, draw = 0, time = 0, projection = 1) {
+export function drawGear(p: Painter, gear: Gear, hand: Point, angle: number, opacity: number, draw = 0, time = 0, projection = 1, drawnNock?: Point) {
   const c=Math.cos(angle),s=Math.sin(angle)
   const at = ([x,y]: Point): Point => [hand[0]+(x*c-y*s)*projection,hand[1]+x*s+y*c]
   if (gear.string) {
-    const nock = at([-2 - 15 * draw, 0])
-    for (const point of gear.string) stroke(p, at(point), nock, 0.54, '#e1c8b2', opacity)
+    const nock = drawnNock ?? at([-2 - 15 * draw, 0])
+    for (const point of gear.string) stroke(p,at(point),nock,.54,'#e1c8b2',opacity)
+    if (drawnNock) {
+      const head=at([gear.grip==='bow' && gear.length>12 ? 22 : 14,0])
+      stroke(p,nock,head,.51,'#a58566',opacity)
+      p.plot(Math.round(head[0]),Math.round(head[1]),ink('#ccc9bb'),opacity)
+    }
   }
   for (const shape of gear.shapes) poly(p, shape.points.map(at), shape.color, opacity)
   if (gear.element && gear.tuning?.enchant && gear.tuning.emissive!==0) {

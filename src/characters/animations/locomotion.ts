@@ -1,21 +1,26 @@
+import type { Pose } from '../../effects/combat-actor.ts'
 import { clip, crouch, lift, pose, ready, settle, step } from './poses.ts'
 
-const idle = pose({ frontFoot: [6,-2], backFoot: [-6,-2], hand: [6,-18], rear: [-6,-19], look: -0.08 })
+const idle = pose({ hip:[0,-19],chest:[0,-32],frontFoot:[5,-2],backFoot:[-5,-2],elbow:[4,-23],hand:[6,-17],rear:[-5,-18],look:-.08 })
 function gait(name: string, duration: number, stride: number, lean: number, flight: number) {
-  function gaitPose(dir: number, contact: boolean, height: number) {
-    return lift(pose({
-      root: 0, chest: [lean,-29], hip: [lean * 0.26,-16], elbow: [7-dir*5,-24], hand: [10-dir*10,-22],
-      rear: [-5+dir*11,-23], turn: dir * 0.19, hipTurn: -dir*0.26,
-      frontFoot: [dir*stride,-2 - (contact || dir > 0 ? 0 : 5)], backFoot: [-dir*stride,-2 - (contact || dir < 0 ? 0 : 5)],
-    }), height)
+  function gaitPose(dir: number, swing: -1 | 0 | 1) {
+    const passing = swing!==0
+    const bob = passing ? flight*.62 : 0
+    const foot = (side: -1 | 1): Pose['hand'] =>
+      [passing ? side*swing*stride*.08 : side*dir*stride,-2-bob-(side===swing ? 4.5+flight*.72 : 0)]
+    return pose({
+      chest:[lean,-31-bob],hip:[lean*.22,-18-bob],elbow:[6-dir*5,-24-bob],hand:[8-dir*9,-21-bob],
+      rear:[-5+dir*11,-22-bob],turn:dir*.17,hipTurn:-dir*.24,look:lean*-.012,
+      frontFoot:foot(1),backFoot:foot(-1),
+    })
   }
-  return clip(name, duration, [[0,gaitPose(1,true,0)],[0.25,gaitPose(0,false,flight),step(0,4)],
-    [0.5,gaitPose(-1,true,0),step(0,2)],[0.75,gaitPose(0,false,flight),step(4,0)],[1,gaitPose(1,true,0),step(2,0)]],
-    [{ time: 0, type: 'footstep' },{ time: 0.5, type: 'footstep' }], true)
+  return clip(name,duration,[[0,gaitPose(1,0)],[.25,gaitPose(0,-1),step(0,1.3)],
+    [.5,gaitPose(-1,0)],[.75,gaitPose(0,1),step(1.3,0)],[1,gaitPose(1,0)]],
+    [{ time:0,type:'footstep' },{ time:.5,type:'footstep' }],true)
 }
 
 export const locomotion = {
-  idle: clip('Idle', 1.8, [[0,idle],[0.34,{ ...idle, look: 0.13,rear: [-6,-20] }],[0.67,{ ...idle,hip: [0,-16],chest: [0,-28] }],[1,idle]], [], true),
+  idle: clip('Idle', 1.8, [[0,idle],[0.34,{ ...idle, look: 0.13,rear: [-6,-20] }],[0.67,{ ...idle,hip: [0,-18],chest: [0,-31] }],[1,idle]], [], true),
   combatIdle: clip('Combat Idle', 1.35, [[0,ready],[0.26,pose({ hip: [-1,-15], chest: [1,-27],hand: [14,-23] })],[0.72,pose({ hip: [1,-15],chest: [2,-29], turn: -0.14 })],[1,ready]], [], true),
   breathing: clip('Breathing', 2.45, [[0,idle],[0.39,pose({ ...idle, hip: [0,-18], chest: [-1,-33],rear: [-8,-22],hand: [6,-20],look: -0.2 })],[0.53,pose({ ...idle, chest: [-1,-31],hip: [0,-18] })],[1,idle]], [], true),
   walking: gait('Walking', 1.1, 7, 2, 1),

@@ -54,6 +54,8 @@ export function preparePose(action: Action, gear: Gear | undefined, target: Poin
   let base = -58
   const build = armor.body
   const projection = Math.max(.29,Math.cos(viewAngle(view)))
+  const ceremonial = armor.garment==='robe' && ('spell' in action ? ['staff','twohand','onehand','ward'].includes(action.spell.style ?? 'onehand') :
+    'clip' in action && ['staff','onehand','twohand'].includes(action.clip))
   const strikePoint: Point = gear?.contact ?? [gear?.length ?? 0,0]
   if ('clip' in action) {
     const clip = animations[action.clip]
@@ -184,6 +186,11 @@ export function preparePose(action: Action, gear: Gear | undefined, target: Poin
     const lift = Math.max(-4,Math.min(8,(body.hip[1]-recent.hip[1])*.85+(recent.hip[1]-earlier.hip[1])*.34))
     let q: Pose = { ...body,build,cloth:[wake,lift],root:body.root+base+(swings.length ? 0 : stageX),
       backFoot:[body.backFoot[0]-plant,body.backFoot[1]] as Point }
+    if (ceremonial) {
+      const flourish=Math.sin(u*Math.PI)**2
+      q={ ...q,hand:[q.hand[0]+flourish*.9,q.hand[1]-flourish*1.6],rear:[q.rear[0]+flourish*2.7,q.rear[1]-flourish*2.2],
+        look:(q.look ?? 0)-flourish*.11,cloth:[wake+flourish*2,lift+flourish] }
+    }
     if (stageY) q = { ...q, hip:[q.hip[0],q.hip[1]+stageY],chest:[q.chest[0],q.chest[1]+stageY],hand:[q.hand[0],q.hand[1]+stageY],
       elbow:[q.elbow[0],q.elbow[1]+stageY],rear:[q.rear[0],q.rear[1]+stageY],frontFoot:[q.frontFoot[0],q.frontFoot[1]+stageY],backFoot:[q.backFoot[0],q.backFoot[1]+stageY] }
     const rawMain = handAt(q)

@@ -1,4 +1,5 @@
 import { animations } from '../../characters/animations/catalog.ts'
+import type { Pose } from '../../effects/combat-actor.ts'
 import type { CharacterArmor } from '../../characters/armor.ts'
 import { getArmor } from '../../characters/armor.ts'
 import { knights } from '../../characters/knights.ts'
@@ -16,7 +17,7 @@ import { customizeGear, drawGear } from '../../weapons/geometry.ts'
 import type { Gear } from '../../weapons/geometry.ts'
 import { impactShake, pointMix } from '../combat.ts'
 import { ink } from '../painter.ts'
-import { applyAppearance, identityAppearance } from '../appearance.ts'
+import { applyAppearance, appearancePosition, identityAppearance } from '../appearance.ts'
 import { diagnosticTime, recordSimulation } from '../diagnostics.ts'
 import type { Painter } from '../painter.ts'
 import type { Palette, Point } from '../pixels.ts'
@@ -66,7 +67,8 @@ function renderCharacterTarget(p: Painter, armor: CharacterArmor, definition: { 
   const horizontal = reversed ? 1 : -1
   const tuning = settings.targetTuning
   const spring = sampleDummy(time,hits)
-  const hit = hits.findLast(item => item.time<=time+1e-8)
+  let hit: TargetHit | undefined
+  for (let i=hits.length-1;i>=0;i--) if (hits[i].time<=time+1e-8) { hit=hits[i];break }
   const age = hit ? Math.max(0,time-hit.time) : Infinity
   const force = hit?.power ?? 0
   const response = force>1.75 ? animations.knockdown : force>1.12 ? animations.knockback : force>.72 ? animations.staggering : animations.damage
@@ -84,10 +86,13 @@ function renderCharacterTarget(p: Painter, armor: CharacterArmor, definition: { 
   const backfoot = away<0 ? blend.frontFoot : blend.backFoot
   const world = x+spring.slide + away*blend.root*horizontal*.55
   const targetPainter=transformPainter(p,[world,settings.targetY ?? 0],!reversed)
-  renderKnight(targetPainter,{ ...blend,root:0,build:armor.body,chest:[blend.chest[0]*away+recoil*8,blend.chest[1]+spring.squash*2.7],
+  const body: Pose={ ...blend,root:0,build:armor.body,chest:[blend.chest[0]*away+recoil*8,blend.chest[1]+spring.squash*2.7],
     hand:[blend.hand[0],blend.hand[1]+spring.loose*2],rear:[blend.rear[0],blend.rear[1]-spring.loose*2],
     frontFoot:forefoot,backFoot:backfoot,look:(blend.look ?? 0)*away+recoil*.35,roll:(blend.roll ?? 0)*away,
-    turn:(blend.turn ?? 0)+spring.twist*.24,cloth:[recoil*7+horizontal*(settings.wind ?? 0)*.036,spring.squash*1.6] },wall,opacity,undefined,undefined,armor)
+    turn:(blend.turn ?? 0)+spring.twist*.24,cloth:[recoil*7+horizontal*(settings.wind ?? 0)*.036,spring.squash*1.6] }
+  const off = solveKnight(body).sockets.shield
+  renderKnight(targetPainter,body,wall,opacity,undefined,tuning?.stance==='blocking' ?
+    dest => drawGear(dest,shield,[off[0],off[1]],-.1,opacity) : undefined,armor)
   const readout=transformPainter(p,[0,settings.targetY ?? 0])
   drawTargetReadout(readout,x,world,definition.height,time,hits,hit,age,opacity,settings.health,settings.damage,tuning,prior)
 }
@@ -177,7 +182,7 @@ export function describeScene(input: Action, settings: CombatSettings = standard
   const history = !('clip' in action) ? timeline(action,motionGear,at,settings.hitStop,settings.attackRate) : undefined
   const armor = getArmor(settings.knight,settings.armor)
   const { mass } = armor.body
-  const pace = armor.chestStyle==='vestment' && 'clip' in action && ['staff','onehand','twohand'].includes(action.clip) ? 1.16 : 1+(mass-1)*.28
+  const pace = armor.garment==='robe' && 'clip' in action && ['staff','onehand','twohand'].includes(action.clip) ? 1.16 : 1+(mass-1)*.28
   const duration = history?.duration ?? clip!.duration * pace / settings.attackRate
   const span = history?.span ?? duration
   const markers: readonly Marker[] = history?.markers ?? clip!.events.map(event => ({
@@ -304,10 +309,16 @@ export function prepareScene(input: Action, settings: CombatSettings = standardC
   return {
     duration, markers:characterMarkers, status, armor, weapon:gear?.name, animation:'clip' in action ? action.clip : undefined, loop, span,
     poseAt: poseNow,
-    sockets(time: number) {
-      const q=poseNow(time)
+    sockets(time: number, blend?: PoseBlend) {
+      const sample=poseNow(time)
+      const q=blend ? blendStaged(blend.from,sample,blend.progress) : sample
       const rig=solveKnight(q.body)
-      const project=([x,y,z]: readonly [number,number,number]) => [Math.round(origin[0]+(x+rig.root)*(settings.facing==='left'?-1:1)),Math.round(origin[1]+y),Math.round(z)]
+      const camera=appearancePosition({...identityAppearance,x:settings.cameraX ?? 0,y:settings.cameraY ?? 0,
+        scaleX:settings.cameraZoom ?? 1,scaleY:settings.cameraZoom ?? 1})
+      const project=([x,y,z]: readonly [number,number,number]) => {
+        const [u,v]=camera((x+rig.root)*(settings.facing==='left'?-1:1),y)
+        return [origin[0]+u,origin[1]+v,Math.round(z)] as const
+      }
       return { weapon:project(rig.sockets.weapon), shield:project(rig.sockets.shield), cape:project(rig.sockets.cape) }
     },
     currentPose: () => shown,
@@ -366,7 +377,7 @@ export function prepareScene(input: Action, settings: CombatSettings = standardC
         }
         if(body && (enabled.has('character') || enabled.has('weapon'))) {
           const showGear = enabled.has('weapon')
-          const main = showGear && gear ? (dest:Painter) => drawGear(dest,gear,q.main,q.angle,actorOpacity,q.draw,t,q.projection) : undefined
+          const main = showGear && gear ? (dest:Painter) => drawGear(dest,gear,q.main,q.angle,actorOpacity,q.draw,t,q.projection,gear.grip==='bow' && q.draw>.02 ? q.off : undefined) : undefined
           const off = showGear && (settings.shield ?? q.shield) ? (dest:Painter) => drawGear(dest,shield,q.off,-.1,actorOpacity,0,t,q.projection)
             : showGear && gear?.grip === 'dual' ? (dest:Painter) => drawGear(dest,gear,q.off,q.offAngle,actorOpacity,0,t,q.projection) : undefined
           if(enabled.has('character'))renderKnight(p,q.body,clip?.loop ? u*2*Math.PI : u*span,actorOpacity,main,off,armor)

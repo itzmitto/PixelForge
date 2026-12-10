@@ -12,7 +12,8 @@ export default defineConfig({
         manualChunks(id) {
           const category = id.match(/\/src\/effects\/authored\/([a-z-]+)\//)?.[1]
           if (category) return 'effects-' + category
-          if (/\/src\/(?:characters|weapons)\//.test(id)) return 'combat-models'
+          if (id.endsWith('/characters/knights.ts')) return
+          if (/\/src\/(?:characters|weapons)\//.test(id) || /\/src\/effects\/(?:combat-actor|combat-knight-rig|training-dummy)\.ts$/.test(id)) return 'combat-models'
         },
       },
     },

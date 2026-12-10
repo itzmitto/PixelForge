@@ -7,8 +7,7 @@ export const visors = ['slit','grille','split','beak','mask','open'] as const
 export const pauldrons = ['lames','bulwark','claw','mantle','feathers','crystal','gothic','asymmetric','bare'] as const
 export const cuirasses = ['forged','fluted','brigandine','scales','ribbed','vestment','masonry','fractured'] as const
 export const extremities = ['plate','fluted','wraps','claws','bone'] as const
-const materials = ['steel','iron','silver','gold','bronze','leather','cloth','mail','bone','stone','crystal','scale','magic'] as const
-export type Material = typeof materials[number]
+export type Material = 'steel' | 'iron' | 'silver' | 'gold' | 'bronze' | 'leather' | 'cloth' | 'mail' | 'bone' | 'stone' | 'crystal' | 'scale' | 'magic'
 
 export const materialRamps: Record<Material, Ramp> = {
   steel:['#202737','#3b4b5c','#708595','#acbdc7','#edf0e3'],
@@ -59,6 +58,7 @@ export interface Armor {
   belt?: string
   visorLight?: number
   helmetVisible?: boolean
+  capeVisible?: boolean
   visorStyle?: typeof visors[number]
   shoulderStyle?: typeof pauldrons[number]
   chestStyle?: typeof cuirasses[number]
@@ -166,7 +166,7 @@ export function getArmor(id: KnightId = 'iron', custom?: Armor): CharacterArmor 
     resolved = { ...standard,...custom,body:{...standard.body,...custom.body},
       trimRamp:custom.trim ? clothRamp(custom.trim) : standard.trimRamp,
       leatherRamp:custom.leather ? clothRamp(custom.leather) : standard.leatherRamp,
-      fabricRamp:custom.fabric ? clothRamp(custom.fabric) : custom.cloth }
+      fabricRamp:custom.fabric ? clothRamp(custom.fabric) : standard.fabricRamp }
     cache.set(id,resolved)
   }
   return resolved

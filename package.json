@@ -17,6 +17,7 @@
     "effect:render": "node tools/effects.mjs render",
     "effect:check": "node tools/effects.mjs check",
     "effect:list": "node tools/effects.mjs list",
+    "assets:characters": "node tools/character-assets.mjs",
     "assets:combat": "node tools/catalog.mjs && node tools/combat-assets.mjs",
     "assets:reference": "node tools/catalog.mjs && node tools/reference-assets.mjs",
     "reference:coverage": "node tools/catalog.mjs && node tools/reference-assets.mjs --check"

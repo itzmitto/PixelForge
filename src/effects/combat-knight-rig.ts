@@ -8,7 +8,7 @@ import type { CharacterArmor, Material } from '../characters/armor.ts'
 import type { CharacterView } from '../characters/knights.ts'
 import type { Pose } from './combat-actor.ts'
 
-const viewAngles = { 'three-quarter':0,side:.46,front:-1.22,rear:1.55 } satisfies Record<CharacterView,number>
+const viewAngles = { 'three-quarter':0,side:-.43,front:-1.42,rear:1.24 } satisfies Record<CharacterView,number>
 export const viewAngle = (view?: CharacterView) => viewAngles[view ?? 'three-quarter']
 const jointLine = (a: Vec3, b: Vec3, t: number): Vec3 => [mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)]
 const axisAngle = (a: Vec3, b: Vec3) => Math.atan2(b[1]-a[1],b[0]-a[0])
@@ -19,8 +19,8 @@ function skeleton(pose: Pose) {
   const b = pose.build ?? getArmor().body
   const angle = viewAngle(pose.view)
   const lean = pose.chest[0] - pose.hip[0]
-  const turn = .47 + (pose.turn ?? 0) - Math.max(-.3,Math.min(.35,(pose.hand[0]-12)*.026))
-  const hipTurn = .36 + (pose.hipTurn ?? 0) - lean*.016
+  const turn = .63 + (pose.turn ?? 0) - Math.max(-.3,Math.min(.35,(pose.hand[0]-12)*.026))
+  const hipTurn = .41 + (pose.hipTurn ?? 0) - lean*.016
   const height = b.height
   const legLength = height*b.legs
   const armLength = height*b.arms
@@ -80,7 +80,7 @@ export function solveKnight(pose: Pose) {
 
 type Surface = 'buckle' | 'armor' | 'trim' | 'leather' | 'cloth' | 'fabric' | 'mail' | 'bone' | 'face' | 'ember'
 type Shape = 'round' | 'box' | 'bevel' | 'taper' | 'peak'
-type Detail = 'helm' | 'breast' | 'lame' | 'bracer' | 'belt' | 'fold' | 'feather' | 'crack' | 'scale' | 'none'
+type Detail = 'face' | 'helm' | 'breast' | 'lame' | 'bracer' | 'belt' | 'fold' | 'feather' | 'crack' | 'scale' | 'none'
 type Part = {
   center: Vec3; rx: number; ry: number; rz: number; c: number; s: number
   slope: number; surface: Surface; shape: Shape; turn: number; detail: Detail
@@ -92,13 +92,11 @@ const cavity = ink('#191620')
 const skin = ['#30202b','#4d3234','#875849','#b38266','#dec0a0'].map(ink)
 const pigments = new WeakMap<CharacterArmor, Record<Surface,RGBA[]>>()
 
-const aBuckle = (armor: CharacterArmor) => armor.belt ? [ink(armor.belt),ink(armor.belt),ink(armor.belt),ink(armor.belt),ink(armor.belt)] : armor.trimRamp.map(ink)
-
 function getPigments(armor: CharacterArmor) {
   let palette = pigments.get(armor)
   if (!palette) {
     palette = {
-      buckle:aBuckle(armor),armor:armor.metal.map(ink),trim:armor.trimRamp.map(ink),leather:armor.leatherRamp.map(ink),
+      buckle:armor.belt ? Array<RGBA>(5).fill(ink(armor.belt)) : armor.trimRamp.map(ink),armor:armor.metal.map(ink),trim:armor.trimRamp.map(ink),leather:armor.leatherRamp.map(ink),
       cloth:armor.cloth.map(ink),fabric:armor.fabricRamp.map(ink),
       mail:materialRamps.mail.map(ink),bone:materialRamps.bone.map(ink),face:skin,
       ember:[ink(armor.visor),ink(armor.visor),ink(armor.visor),ink(armor.visor),ink(armor.visor)],
@@ -169,7 +167,12 @@ class KnightRaster {
           if (weave===1 && (material==='stone' || material==='magic') && d>.45) tone=Math.max(0,tone-1)
         }
 
-        if (detail==='helm') {
+        if (detail==='face' && !rear) {
+          const eye = side<-.32 ? Math.abs(u+.1)>.25 && Math.abs(u+.1)<.64 : u>.16 && u<.74
+          if (eye && Math.abs(v+.2)<.14) pigment=cavity
+          if (v>.45 && v<.67 && u>.2 && u<.63) tone=Math.max(0,tone-1)
+          if (v>-.27 && v<.22 && u>.46 && u<.71) tone=Math.min(4,tone+1)
+        } else if (detail==='helm') {
           const face = u + side*.47
           const mask = armor.visorStyle
           const frontal = side<-.32
@@ -192,7 +195,7 @@ class KnightRaster {
             if (mask==='mask' && v>.39 && (pu&1)===0) tone=Math.max(0,tone-2)
           }
           if (v<-.37 && Math.abs(u-side*.19+.22)<.14) tone=Math.min(4,tone+1)
-          if (armpoint(pu,pv,Math.round(-rx*.6),0)) pigment=palette.trim[2]
+          if (rivetAt(pu,pv,Math.round(-rx*.6),0)) pigment=palette.trim[2]
         } else if (detail==='breast') {
           const ridge = u - side*.39
           const style = armor.chestStyle
@@ -204,11 +207,11 @@ class KnightRaster {
           if (style==='vestment' && Math.abs(ridge+.08)<.2) pigment=palette.trim[light>.38 ? 3 : 1]
           if (style==='brigandine' && Math.abs(pu+2*(pv&1))%5===1 && pv%4===0) pigment=palette.trim[2]
           if (style==='masonry' && (pv===1 || pu===-2 && pv<1 || pu===2 && pv>1)) tone=Math.max(0,tone-2)
-          if (!rear && armor.ornament!=='none' && armpoint(pu,pv,0,-1)) pigment=palette.trim[4]
+          if (!rear && armor.ornament!=='none' && rivetAt(pu,pv,0,-1)) pigment=palette.trim[4]
         } else if (detail==='lame' || detail==='bracer' || detail==='feather') {
           if (v<-.42 && v>-.77 && au<.86) tone=Math.min(4,tone+1)
           if (detail==='bracer' && (Math.abs(u-.43)<.12 || Math.abs(u+.5)<.1) || detail==='feather' && Math.abs(v+u*.36)<.16) tone=Math.min(4,tone+1)
-          if (detail==='lame' && armpoint(pu,pv,Math.round(-rx*.56),0)) pigment=palette.trim[3]
+          if (detail==='lame' && rivetAt(pu,pv,Math.round(-rx*.56),0)) pigment=palette.trim[3]
         } else if (detail==='belt' && (pv===-1 || Math.abs(pu)===1 && pv===0)) pigment=palette.trim[3]
         if (detail==='scale' || material==='scale') {
           const tile=(pu+2*((pv>>1)&1)+64)%5
@@ -242,7 +245,7 @@ class KnightRaster {
     }(p.raster,p.origin) : p)
   }
 }
-function armpoint(u: number,v: number,x: number,y: number) { return u===x && v===y }
+function rivetAt(u: number,v: number,x: number,y: number) { return u===x && v===y }
 
 function helmet(r: KnightRaster, a: CharacterArmor, head: Vec3, turn: number, nod: number) {
   const n = a.body.head*Math.sqrt(a.body.height)
@@ -251,7 +254,7 @@ function helmet(r: KnightRaster, a: CharacterArmor, head: Vec3, turn: number, no
     r.volume(at([x,y,z]),w*n,h*n,d*n,nod,surface,shape,detail,turn)
   const bar = (a: Vec3,b: Vec3,w: number,s: Surface='trim') => r.bone(at(a),at(b),w*n,s,'bevel','none',.25)
   if (a.helmetVisible===false) {
-    plate(0,0,0,3.35,4.3,3.5,'face','round','helm')
+    plate(0,0,0,3.35,4.3,3.5,'face','round','face')
     plate(-.8,-2,-.25,3,3,3.1,'leather','round')
     return
   }
@@ -272,7 +275,7 @@ function helmet(r: KnightRaster, a: CharacterArmor, head: Vec3, turn: number, no
     case 'open':
     case 'skull':
       plate(-.85,-1.9,-.15,4.45,3.45,4.22,face,'round')
-      plate(.3,1.35,.2,3.85,3.45,4.05,a.helmet==='skull'?'bone':'face','taper','helm')
+      plate(.3,1.35,.2,3.85,3.45,4.05,a.helmet==='skull'?'bone':'face','taper',a.helmet==='skull'?'helm':'face')
       bar([-2.9,-3,2],[-2.8,3,2],.8,a.helmet==='skull'?'bone':'trim')
       if (a.helmet==='skull') {
         bar([.2,3,2.5],[3.1,3.4,2.9],.65,'bone')
@@ -327,7 +330,7 @@ function dress(r: KnightRaster, a: CharacterArmor, rig: ReturnType<typeof solveK
   const lean = plateAngle(chest,pelvis)
   const attach = (center: Vec3, offset: Vec3, angle = turn) => add3(center,yaw(offset,angle))
   const [wake,lift] = pose.cloth ?? [0,0]
-  const drift = Math.sin(time*5.2)*.44 + wake
+  const drift = Math.sin(time*5)*.44 + wake
   const raised = Math.max(0,Math.abs(wake)*.28+lift)
   const cloth = (start: Vec3, length: number, width: number, sweep: number, depth: number, surface: Surface, tattered = false) => {
     let point = start
@@ -343,7 +346,8 @@ function dress(r: KnightRaster, a: CharacterArmor, rig: ReturnType<typeof solveK
       r.bone(attach(point,[-1.8,-3,.5]),attach(point,[-2.2,3,.8]),.75,surface,'taper','fold',.15)
     }
   }
-  if (a.cape>0) switch (a.garment) {
+  const capeGarment=a.garment==='cloak' || a.garment==='ragged' || a.garment==='split' || a.garment==='mantle' || a.garment==='none'
+  if (capeGarment && a.cape>0 && a.capeVisible!==false) switch (a.garment) {
     case 'cloak':
     case 'ragged':
     case 'split':
@@ -356,21 +360,24 @@ function dress(r: KnightRaster, a: CharacterArmor, rig: ReturnType<typeof solveK
     case 'mantle':
       cloth(attach(rig.sockets.cape,[-1,-1,0]),14*a.cape*height,4.35*thickness,-5,-2,'cloth',a.wear>.3)
       break
+    case 'none':
+      cloth(rig.sockets.cape,24*a.cape*height,3.9*thickness,-7,-2,'cloth')
+      break
+  }
+  if (!capeGarment && a.capeVisible===true && a.cape>0) cloth(rig.sockets.cape,27*a.cape*height,4.2*thickness,-7,-2,'cloth')
+  switch (a.garment) {
     case 'scarf':
-      cloth(attach(neck,[-3,0,-1]),10*a.cape*height,1.35,-8,-2,'cloth')
-      cloth(attach(neck,[-3,1,1]),13*a.cape*height,1.12,-6,-1,'cloth',true)
+      cloth(attach(neck,[-3,0,-1]),10*Math.max(.65,a.cape)*height,1.35,-8,-2,'cloth')
+      cloth(attach(neck,[-3,1,1]),13*Math.max(.65,a.cape)*height,1.12,-6,-1,'cloth',true)
       break
     case 'robe':
       for (const side of [-1,1]) {
-        cloth(attach(pelvis,[-2,-1,side*3],hipTurn),19*a.cape*height,3.8*hip,-4+side,side*1.4,'cloth',a.wear>.4)
-        cloth(attach(pelvis,[2.2,-1,side*2.7],hipTurn),14*a.cape*height,2.1*hip,-1+side,side*1.6,'fabric')
+        cloth(attach(pelvis,[-2,-1,side*3],hipTurn),19*height,3.8*hip,-4+side,side*1.4,'cloth',a.wear>.4)
+        cloth(attach(pelvis,[2.2,-1,side*2.7],hipTurn),14*height,2.1*hip,-1+side,side*1.6,'fabric')
       }
       break
     case 'tabard':
-      cloth(attach(pelvis,[4,-1,1.8],hipTurn),14*a.cape*height,2.8*hip,1,1,'fabric',a.wear>.48)
-      break
-    case 'none':
-      cloth(rig.sockets.cape,24*a.cape*height,3.9*thickness,-7,-2,'cloth')
+      cloth(attach(pelvis,[4,-1,1.8],hipTurn),14*height,2.8*hip,1,1,'fabric',a.wear>.48)
       break
   }
   if (a.equipment==='quiver') {
@@ -485,8 +492,10 @@ function limbs(r: KnightRaster, a: CharacterArmor, rig: ReturnType<typeof solveK
     r.volume(shin,2.1*width,Math.max(2,Math.hypot(leg.end[0]-leg.joint[0],leg.end[1]-leg.joint[1])*.46),1.92*width,k,legSurface,'taper','bracer',hipTurn)
     const bootWidth=3.62*b.feet*(a.boots ?? 1)*(1-.29*Math.abs(Math.sin(hipTurn)))
     const boot=feet[i]
-    r.volume(boot,bootWidth,1.42*Math.sqrt(b.feet),2.15*b.feet,roll,legSurface,a.bootStyle==='claws'?'taper':'bevel','lame',hipTurn)
-    r.volume(add3(boot,[0,.85,0]),bootWidth*.99,.59,1.8*b.feet,roll,'leather','bevel')
+    const airborne=clamp((feet[1-i][1]-boot[1])/8)
+    const pitch=(boot[0]-leg.joint[0])*.028*airborne+roll
+    r.volume(boot,bootWidth,1.42*Math.sqrt(b.feet),2.15*b.feet,pitch,legSurface,a.bootStyle==='claws'?'taper':'bevel','lame',hipTurn)
+    r.volume(add3(boot,[0,.85,0]),bootWidth*.99,.59,1.8*b.feet,pitch,'leather','bevel')
   }
 
   for (const [i,arm] of arms.entries()) {

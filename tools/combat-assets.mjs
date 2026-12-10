@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { effects } from '../src/effects/catalog.ts'
 import { animationEffect } from '../src/effects/repertoire/effect.ts'
 import { animations } from '../src/characters/animations/catalog.ts'
-import { knights } from '../src/characters/knights.ts'
+import { legacyCharacterIds } from '../src/characters/knights.ts'
 import { targets } from '../src/characters/targets.ts'
 import { arsenal } from '../src/weapons/catalog.ts'
 import { drawGear } from '../src/weapons/geometry.ts'
@@ -62,7 +62,7 @@ for (const effect of effects) {
 for (const id of Object.keys(animations)) {
   save('characters', animationEffect(id), {}, { set: 'character', width: 224, height: 128 }, 'iron-' + id.toLowerCase())
 }
-for (const id of Object.keys(knights)) {
+for (const id of legacyCharacterIds) {
   if (id !== 'iron') save('characters', animationEffect('idle'), { combat: { ...standardCombat, knight: id } },
     { set: 'character', width: 224, height: 128 }, id + '-idle')
 }

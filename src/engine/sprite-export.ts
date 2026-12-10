@@ -54,7 +54,7 @@ export async function exportAnimation(effect: Effect, presentation: Presentation
   const atlas=createAtlas(effect,presentation,options)
   const json=(layer: typeof atlas): File => ({ name:`${layer.name}.json`,data:new Blob([JSON.stringify(layer.metadata,null,2)],{type:'application/json'}) })
   if(options.mode==='json')return json(atlas)
-  const sets: RenderSet[] = options.mode==='complete' && options.separated && 'program' in effect && effect.combat
+  const sets: RenderSet[] = options.mode==='complete' && options.separated && 'program' in effect && (effect.combat || effect.timelineCombat)
     ? ['character','weapon','target','ground','back','front','light'] : []
   const total = atlas.count*(1+sets.length)
   let done = 0, bytes = 0

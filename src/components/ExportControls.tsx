@@ -11,6 +11,7 @@ interface Props { effect: Effect; presentation: Presentation; studio: boolean; o
 export function ExportControls({ effect,presentation,studio,options,onOptionsChange,fullSequence,staticSprite,character }: Props) {
   const [local,setValues]=useState(standardExport)
   const values = options ?? local
+  const square=values.width===values.height ? values.width*values.scale : -1
   const job = useRef<AbortController>(undefined)
   const [progress,setProgress] = useState(0)
   useEffect(() => () => job.current?.abort(),[])
@@ -41,11 +42,12 @@ export function ExportControls({ effect,presentation,studio,options,onOptionsCha
     <div className="settings-fields">
       <SelectField name="Format" value={values.mode} onChange={next=>change('mode',next as AtlasOptions['mode'])} options={Object.entries(exportModes)} />
       {studio && <SelectField name="Render set" value={values.set} onChange={next=>change('set',next as AtlasOptions['set'])} options={Object.entries(renderSets)} />}
-      {character && <SelectField name="Square frame" value={values.width===values.height ? values.width : -1}
-        options={[[0,'Native stage'],[64,'64 pixels'],[128,'128 pixels'],[256,'256 pixels'],[512,'512 pixels'],[-1,'Custom']]} onChange={next => {
+      {character && <SelectField name="Square frame" value={[0,64,128,256,512].includes(square) ? square : -1}
+        options={[[0,'Native stage'],[64,'64 pixels (crop)'],[128,'128 pixels'],[256,'256 pixels'],[512,'512 pixels'],[-1,'Custom']]} onChange={next => {
           const size=Number(next)
           if (size<0) return
-          const adjusted={...values,width:size,height:size,scale:1}
+          const dimension=Math.min(128,size)
+          const adjusted={...values,width:dimension,height:dimension,scale:size>128 ? size/128 : 1}
           if (onOptionsChange) onOptionsChange(adjusted);else setValues(adjusted)
         }} />}
       <SelectField name="Timing" value={values.timing} onChange={next=>change('timing',next as AtlasOptions['timing'])}

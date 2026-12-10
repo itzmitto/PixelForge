@@ -40,6 +40,8 @@ export function WeaponTuningControls({ value,onChange }: TuningProps) {
 export function KnightTuningControls({ value,onChange }: TuningProps) {
   const armor = getArmor(value.knight,value.armor)
   const { name,metal,cloth,visor,helmet,shoulder,cape }=armor
+  const wearsCape=['cloak','ragged','split','mantle'].includes(armor.garment)
+  const capeVisible=armor.capeVisible ?? (wearsCape && cape>0)
   const change = <K extends keyof Armor>(key:K,next:Armor[K]) => onChange({
     ...value,armor:{ name,metal,cloth,visor,helmet,shoulder,cape,...value.armor,[key]:next },
   },'armor-'+key)
@@ -54,8 +56,11 @@ export function KnightTuningControls({ value,onChange }: TuningProps) {
       <SelectField name="Weapon" value={value.weapon} options={[[ 'auto','Animation or signature weapon' ],[ 'none','Unarmed' ],...weaponOptions]} onChange={weapon => onChange({...value,weapon:weapon as CombatSettings['weapon']})} />
       <label className="glow-field"><input type="checkbox" checked={value.shield ?? false} onChange={event => onChange({...value,shield:event.currentTarget.checked})} /> Equip shield</label>
       <label className="glow-field"><input type="checkbox" checked={armor.helmetVisible!==false} onChange={event => change('helmetVisible',event.currentTarget.checked)} /> Show helmet</label>
-      <label className="glow-field"><input type="checkbox" checked={cape>0} onChange={event => change('cape',event.currentTarget.checked ? getArmor(value.knight).cape || 1 : 0)} /> Show cape</label>
-      <NumberField name="Cape length" value={cape} min={0} max={1.6} step={.05} range onChange={amount => change('cape',amount)} />
+      <label className="glow-field"><input type="checkbox" checked={capeVisible} onChange={event => {
+        const capeVisible=event.currentTarget.checked
+        onChange({...value,armor:{ name,metal,cloth,visor,helmet,shoulder,...value.armor,capeVisible,cape:capeVisible && cape===0 ? 1 : cape }},'armor-capeVisible')
+      }} /> Show cape</label>
+      <NumberField name="Cape length" value={cape || 1} min={.2} max={1.6} step={.05} range onChange={amount => change('cape',amount)} />
       {(Object.keys(armorChoices) as (keyof typeof armorChoices)[]).map(key =>
         <SelectField key={key} name={labels[key]} value={armor[key]} options={armorChoices[key].map(item => [item,item[0].toUpperCase()+item.slice(1)])}
           onChange={item => change(key,item as Armor[typeof key])} />)}

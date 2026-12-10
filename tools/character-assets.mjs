@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { characterAttack, characterIds, characterPreviews, knights, legacyCharacterIds } from '../src/characters/knights.ts'
+import { animations } from '../src/characters/animations/catalog.ts'
 import { animationEffect } from '../src/effects/repertoire/effect.ts'
 import { standardCombat } from '../src/engine/combat/settings.ts'
 import { createAtlas, spriteSheetLayout, standardExport } from '../src/engine/export/atlas.ts'
@@ -17,15 +18,16 @@ const previewFrames = { idle:14,walking:13,running:12,combatIdle:14,sword:16,sta
 
 function atlasFor(id, mode, preview) {
   const personal = knights[id][3]
+  const legacyProduction=!preview && legacyCharacterIds.includes(id)
   const attack = mode==='sword' ? characterAttack(arsenal[personal].grip) : mode
   const clip = mode==='equipment' ? 'combatIdle' : attack
-  const set = ['equipment','combatIdle','sword','staff'].includes(mode) ? 'equipped' : 'character'
+  const set = !legacyProduction && ['equipment','combatIdle','sword','staff'].includes(mode) ? 'equipped' : 'character'
   const weapon = mode==='staff' ? arsenal[personal].grip==='cast' ? personal : knights[id][1]==='Necromancers' ? 'necrostaff' : 'firestaff'
     : mode==='sword' && arsenal[personal].grip==='cast' ? 'longsword' : personal
   return createAtlas(animationEffect(clip),{ combat:{ ...standardCombat,knight:id,weapon,
     actorX:38,stageWidth:128,stageHeight:120,poseRate:30,smooth:true,ground:false,showTarget:false,
   } },{ ...standardExport,set,width:preview ? 104 : 128,height:preview ? 98 : 120,
-    count:preview ? previewFrames[mode] : 60,fps:preview ? 12 : 30,columns:8 })
+    count:preview ? previewFrames[mode] : 60,fps:preview ? 12 : 30,columns:8,timing:legacyProduction ? 'native' : 'frames' })
 }
 
 let pairs = 0
@@ -58,12 +60,13 @@ function sample(atlas,writeFrame) {
 for (const id of roster) {
   const legacy = legacyCharacterIds.includes(id)
   const directory = 'sprites/characters'
-  for (const mode of legacy ? ['idle'] : modes) {
+  const productionModes=id==='iron' ? Object.keys(animations) : legacy ? ['idle'] : modes
+  for (const mode of productionModes) {
     const atlas=atlasFor(id,mode,false)
     const { width,height }=atlas.layout
     const pixels=new Uint8ClampedArray(width*height*4)
     sample(atlas,(frame,i) => blit(frame,pixels,atlas.metadata.frames[i].frame,width))
-    write(legacy ? directory : directory+'/'+id,legacy ? id+'-idle' : mode,width,height,pixels,atlas.metadata)
+    write(legacy ? directory : directory+'/'+id,legacy ? id+'-'+mode.toLowerCase() : mode,width,height,pixels,atlas.metadata)
   }
   const clips = {}
   const frames = []

@@ -5,7 +5,7 @@ import type { Palette, Point, Resolution } from './pixels.ts'
 import { Painter, Raster } from './painter.ts'
 import type { PoseBlend } from './combat/choreography.ts'
 import type { CombatSettings, Overlay } from './combat/settings.ts'
-import type { Marker, Action } from './combat/timeline.ts'
+import type { Marker, Action, SceneLayer } from './combat/timeline.ts'
 
 export const SIM_HZ = 120
 export type Layer = 'back' | 'front'
@@ -17,6 +17,7 @@ export interface Presentation {
   appearance?: Appearance
   seed?: number
   poseBlend?: PoseBlend
+  sceneLayers?: readonly SceneLayer[]
 }
 type Draw = (p: Painter, phase: number, layer: Layer, palette: Palette, seed: number, presentation: Presentation) => void
 
@@ -38,6 +39,8 @@ export interface RasterEffect {
   program: Program
   characters?: boolean
   combat?: Action
+  timelineCombat?: { settings: CombatSettings; sockets(time:number):
+    { weapon:readonly number[]; shield:readonly number[]; cape:readonly number[] } | undefined }
   markers?: readonly (Marker | { type: 'marker'; time: number; label: string })[]
   cameraShake?(phase: number): Point
 }

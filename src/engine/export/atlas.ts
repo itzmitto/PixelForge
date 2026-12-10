@@ -1,5 +1,6 @@
 import type { Effect } from '../../effects/catalog.ts'
 import { prepareScene, stageGeometry, statusPalette } from '../combat/scene.ts'
+import { getArmor } from '../../characters/armor.ts'
 import { knights } from '../../characters/knights.ts'
 import { standardCombat } from '../combat/settings.ts'
 import type { SceneLayer } from '../combat/timeline.ts'
@@ -32,15 +33,18 @@ export function spriteSheetLayout(frames: number, width: number, height: number,
 export function createAtlas(effect: Effect, presentation: Presentation, options: AtlasOptions) {
   const scale=integer('Scale',options.scale,1,6)
   const padding=integer('Padding',options.padding,0,64)
-  const settings=presentation.combat ?? standardCombat
+  const project='program' in effect ? effect.timelineCombat : undefined
+  const settings=presentation.combat ?? project?.settings ?? standardCombat
   const action='program' in effect ? effect.combat : undefined
   const geometry=action ? stageGeometry(settings) : undefined
   const sourceSize=geometry?.size ?? effect.size
   const baseWidth=options.width || sourceSize[0], baseHeight=options.height || sourceSize[1]
   const width=integer('Frame width',baseWidth,8,1024)*scale
   const height=integer('Frame height',baseHeight,8,1024)*scale
-  const applied = options.set === 'combat' ? settings : { ...settings, layers:layers[options.set],
-    showActor:true,showTarget:true,ground:true }
+  const isolated = options.set==='character' || options.set==='equipped' || options.set==='weapon'
+  const animation = action && ('clip' in action || settings.animation!=='action')
+  const applied = options.set==='combat' ? settings : { ...settings,layers:layers[options.set],
+    actorX:animation && isolated ? settings.actorX ?? 38 : settings.actorX,showActor:true,showTarget:true,ground:true }
   const seed = settings.seed ?? presentation.seed ?? ('program' in effect ? effect.seed : 0)
   const scene=action ? prepareScene(action,applied,seed) : undefined
   const fps=integer('FPS',options.fps,1,120)
@@ -62,11 +66,13 @@ export function createAtlas(effect: Effect, presentation: Presentation, options:
   const origin: Point = geometry?.origin ?? ('program' in effect ? effect.origin : [Math.floor(sourceSize[0]/2),Math.floor(sourceSize[1]/2)])
   const raster = new Raster(sourceSize)
   const painter = new Painter(raster,origin)
-  const renderer = !scene && 'program' in effect ? createRasterRenderer(effect,{ ...presentation, seed, palette },()=>raster) : undefined
+  const renderer = !scene && 'program' in effect ? createRasterRenderer(effect,{ ...presentation,seed,palette,sceneLayers:options.set==='combat' ? undefined : layers[options.set] },()=>raster) : undefined
   const legacyPainter = !scene && !renderer ? new Painter(raster) : undefined
   const styled = presentation.appearance ? applyAppearance(painter,presentation.appearance) : painter
-  const offset: Point = [Math.floor((baseWidth-sourceSize[0])/2),Math.floor((baseHeight-sourceSize[1])/2)]
-  const pivot = { x:(origin[0]+offset[0])*scale,y:(origin[1]+offset[1])*scale }
+  const crop = animation && baseHeight<sourceSize[1] && baseHeight<100
+  const offset: Point = [Math.floor((baseWidth-sourceSize[0])/2),crop ? baseHeight-8-origin[1] : Math.floor((baseHeight-sourceSize[1])/2)]
+  const actorRoot=scene?.animation ? scene.poseAt(0).body.root*(settings.facing==='left'?-1:1) : 0
+  const pivot = { x:(origin[0]+offset[0]+actorRoot)*scale,y:(origin[1]+offset[1])*scale }
   const nativeLoop = scene?.loop ?? effect.loop
   const loopMode = !options.loopMode || options.loopMode==='source' ? (nativeLoop?'loop':'one-shot') : options.loopMode
   const loop = loopMode!=='one-shot' 
@@ -88,14 +94,15 @@ export function createAtlas(effect: Effect, presentation: Presentation, options:
     return { ...marker,time:marker.time/native*duration,
     stop:marker.stop===undefined ? undefined : marker.stop/native*duration,
     frame:indexAt(marker.time),
-    at:marker.at && {x:pivot.x+marker.at[0]*scale*(settings.facing==='left'?-1:1),y:pivot.y+marker.at[1]*scale},
+    at:marker.at && {x:(origin[0]+offset[0]+marker.at[0]*(settings.facing==='left'?-1:1))*scale,y:pivot.y+marker.at[1]*scale},
   } })
-  const sockets = scene && frames.map((_,i) => {
-    const pins=scene.sockets(sourceTime(i))
-    const project=([x,y,z]: number[])=>({x:(x+offset[0])*scale,y:(y+offset[1])*scale,z:z*scale})
-    return { weapon:project(pins.weapon),shield:project(pins.shield),cape:project(pins.cape) }
+  const sockets = (scene || project) && frames.map((_,i) => {
+    const pins=scene?.sockets(sourceTime(i)) ?? project?.sockets(sourceTime(i))
+    const toAtlas=([x,y,z]: readonly number[])=>({x:(x+offset[0])*scale,y:(y+offset[1])*scale,z:z*scale})
+    return pins ? { weapon:toAtlas(pins.weapon),shield:toAtlas(pins.shield),cape:toAtlas(pins.cape) } : null
   })
-  const character = scene && knights[settings.knight]
+  const character = (scene || project) && knights[settings.knight]
+  const armor=scene?.armor ?? (project && getArmor(settings.knight,settings.armor))
   const name = `${scene?.animation ? settings.knight+'-'+animationId.replace(/^knight-/, '') : animationId}${options.set === 'combat' ? '' : '-'+options.set}`
   const sheetFile = (page:number) => `${name}${pages.length>1 ? '-'+String(page+1).padStart(2,'0') : ''}.png`
   const metadata = {
@@ -107,17 +114,17 @@ export function createAtlas(effect: Effect, presentation: Presentation, options:
       frameTags:[{ name:animationId,from:0,to:count-1,direction:loopMode==='ping-pong'?'pingpong':'forward' }],
       pixelforge:{
         animationId,displayName:effect.name,fps,frameCount:count,duration,nativeDuration:native,loop,loopMode,pivot,
-        category:effect.category,element:scene?.status ?? effect.category,weapon:scene?.weapon,target:scene && !scene.animation ? settings.target : undefined,
+        category:effect.category,element:scene?.status ?? effect.category,weapon:scene?.weapon,target:(project || scene && !scene.animation) ? settings.targetCharacter ?? settings.target : undefined,
         weaponSockets:sockets,phaseMarkers:markers,hitEvents:markers.filter(m=>m.type==='contact'),
         impactFrameIndices:markers.filter(m=>m.type==='contact').map(m=>m.frame),
         hitStopTimings:markers.filter(m=>m.type==='impact freeze').map(m=>({frame:m.frame,time:m.time,duration:m.stop})),
         projectileReleaseFrames:markers.filter(m=>m.type==='release').map(m=>m.frame),
-        palette,seed,characterVariant:scene ? settings.knight : undefined,orientation:settings.facing,
+        palette,seed,characterVariant:character ? settings.knight : undefined,orientation:settings.facing,
         character:character && { id:settings.knight,name:character[0],category:character[1],armorClass:character[2],
           facing:settings.facing,view:settings.view ?? 'three-quarter' },
-        armorPalette:scene && { metal:scene.armor.metal,cape:scene.armor.cloth,fabric:scene.armor.fabricRamp,
-          leather:scene.armor.leatherRamp,ornament:scene.armor.trimRamp,visor:scene.armor.visor },
-        layers:scene ? applied.layers : undefined,renderSet:options.set,columns:layout.columns,padding,
+        armorPalette:armor && { metal:armor.metal,cape:armor.cloth,fabric:armor.fabricRamp,
+          leather:armor.leatherRamp,ornament:armor.trimRamp,visor:armor.visor },
+        layers:scene || project ? applied.layers : undefined,renderSet:options.set,columns:layout.columns,padding,
       },
     },
   }
@@ -132,12 +139,12 @@ export function createAtlas(effect: Effect, presentation: Presentation, options:
       if(scene){
         raster.clear()
         for(const layer of ['back','front'] as const)scene.draw(styled,t,layer,palette,options.set==='combat' ? presentation.characters ?? true : true)
-        if(options.set==='light')raster.color.fill(0)
       } else if(renderer)renderer.renderTime(t)
       else if('draw' in effect && legacyPainter){
         raster.clear()
         effect.draw((presentation.appearance ? applyAppearance(legacyPainter,presentation.appearance,origin) : legacyPainter).context,t/native,palette,sourceSize)
       }
+      if(options.set==='light')raster.color.fill(0)
       raster.composite(raw,background)
       if (width===sourceSize[0] && height===sourceSize[1] && scale===1) return raw
       output.fill(0)

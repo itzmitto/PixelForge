@@ -3,7 +3,7 @@ import { loadEffect, findEntry } from '../effects/library.ts'
 import { createRasterRenderer } from '../engine/program.ts'
 import type { RasterEffect } from '../engine/program.ts'
 import { ink, Painter, Raster } from '../engine/painter.ts'
-import { applyAppearance, identityAppearance } from '../engine/appearance.ts'
+import { applyAppearance, appearancePosition, identityAppearance } from '../engine/appearance.ts'
 import { describeScene, prepareScene, stageGeometry, statusPalette, targetContacts } from '../engine/combat/scene.ts'
 import type { TargetPlayback } from '../engine/combat/scene.ts'
 import type { TargetHit } from '../characters/targets.ts'
@@ -84,7 +84,7 @@ export function buildProject(project: Project, sources: ReadonlyMap<string,Effec
   }
   for (const clip of clips) {
     if (clip.track==='marker') markers.push({ type:'marker',time:startOf(clip)/projectFPS,label:clip.name })
-    if (!['action','target','impact','projectile','spell','status'].includes(clip.track)) continue
+    if (!['action','character','target','impact','projectile','spell','status'].includes(clip.track)) continue
     const effect = sources.get(clip.effect)
     const scene = effect && 'program' in effect && effect.combat ? describeScene(effect.combat,settings(clip)) : undefined
     if (!selected && scene && (clip.track==='action' || clip.track==='target')) {
@@ -160,32 +160,70 @@ export function buildProject(project: Project, sources: ReadonlyMap<string,Effec
     return clip.repeat || loop ? t%duration : Math.min(t,Math.max(0,duration-1e-5))
   }
 
+  function frameState(frame: number) {
+    if (frame!==lastFrame) {
+      lastFrame=frame
+      active=clips.filter(clip => startOf(clip)<=frame && frame<endOf(clip))
+      looks=new Map(active.map(clip => [clip.id,sampleKeys(clip.keys,frame-startOf(clip))]))
+      primary=active.filter(clip => clip.track==='action').sort((a,b) => startOf(b)-startOf(a)).at(0)
+      dedicatedActor=active.some(clip => clip.track==='character')
+      dedicatedWeapon=active.some(clip => clip.track==='weapon')
+      dedicatedTarget=active.some(clip => clip.track==='target')
+    }
+    let camera={ ...identityAppearance }
+    let movement: Point=[0,0]
+    for (const clip of active) {
+      const style=looks.get(clip.id)!
+      if (clip.track==='camera') camera={ ...camera,...style,light:camera.light }
+      if (clip.track==='movement') movement=[movement[0]+style.x+clip.distance*(frame-startOf(clip))/clip.duration,movement[1]+style.y]
+      if (clip.track==='light') camera.light*=style.light
+      if (clip.track==='shake') {
+        const t=(frame-startOf(clip))/clip.duration
+        camera.x+=Math.cos(t*42)*style.x*(1-t)
+        camera.y+=Math.sin(t*53)*style.y*(1-t)
+      }
+    }
+    return { camera,movement }
+  }
+  function appearanceFor(clip: Clip,frame: number,movement: Point) {
+    const style=looks.get(clip.id)!
+    const actor=['action','character','weapon','trail'].includes(clip.track)
+    return { ...style,x:style.x+(actor ? movement[0] : 0)+clip.distance*(frame-startOf(clip))/clip.duration,
+      y:style.y+(actor ? movement[1] : 0),opacity:style.opacity*(clip.track==='trail' ? style.trail : 1) }
+  }
+  function transitionFor(clip: Clip,frame: number) {
+    const local=frame-startOf(clip)
+    if (clip!==primary || clip.transition<=local) return
+    const prev=clips.filter(item => item.track==='action' && startOf(item)<startOf(clip)).sort((a,b) => startOf(b)-startOf(a))[0]
+    const scene=prev && resource(prev).scene
+    if (scene) return { from:scene.poseAt(timeFor(prev,frame,scene.duration,false)),progress:local/clip.transition }
+  }
+  const hasCombat=clips.some(clip => {
+    const source=sources.get(clip.effect)
+    return source && 'program' in source && source.combat && ['action','character','weapon','target'].includes(clip.track)
+  })
   return { ...geometry,origin,id:`project-${project.id}`,name:project.name,description:'Timeline project',category:'Moves',tags:[],span:2,
     frames,fps:projectFPS,poster:0,loop:project.loop,palette,seed:project.combat.seed ?? 1,markers:uniqueMarkers,
-    program:{ draw(p,phase,layer,_,seed) {
+    timelineCombat:hasCombat ? { settings:project.combat,sockets(time) {
+      const frame=Math.min(frames-1,Math.floor(time*projectFPS+1e-6))
+      const { camera,movement }=frameState(frame)
+      const actor=active.find(clip => clip.track==='weapon') ?? active.find(clip => clip.track==='character') ?? primary
+      const scene=actor && resource(actor).scene
+      if (!actor || !scene || !settings(actor).showActor || project.kind==='weapon') return
+      const pins=scene.sockets(timeFor(actor,frame,scene.duration,false),transitionFor(actor,frame))
+      const sceneOrigin=stageGeometry(settings(actor)).origin
+      const local=appearancePosition(appearanceFor(actor,frame,movement))
+      const world=appearancePosition(camera)
+      const projectPoint=([x,y,z]: readonly number[]) => {
+        const [u,v]=world(...local(x-sceneOrigin[0],y-sceneOrigin[1]))
+        return [origin[0]+u,origin[1]+v,z]
+      }
+      return { weapon:projectPoint(pins.weapon),shield:projectPoint(pins.shield),cape:projectPoint(pins.cape) }
+    } } : undefined,
+    program:{ draw(p,phase,layer,_,seed,view) {
       const frame = Math.min(frames-1,Math.floor(phase*frames+1e-6))
-      if (frame!==lastFrame) {
-        lastFrame = frame
-        active = clips.filter(clip => startOf(clip)<=frame && frame<endOf(clip))
-        looks = new Map(active.map(clip => [clip.id,sampleKeys(clip.keys,frame-startOf(clip))]))
-        primary = active.filter(clip => clip.track==='action').sort((a,b) => startOf(b)-startOf(a)).at(0)
-        dedicatedActor = active.some(clip => clip.track==='character')
-        dedicatedWeapon = active.some(clip => clip.track==='weapon')
-        dedicatedTarget = active.some(clip => clip.track==='target')
-      }
-      let camera = { ...identityAppearance }
-      let movement: Point = [0,0]
-      for (const clip of active) {
-        const style = looks.get(clip.id)!
-        if (clip.track==='camera') camera = { ...camera,...style,light:camera.light }
-        if (clip.track==='movement') movement = [movement[0]+style.x+clip.distance*(frame-startOf(clip))/clip.duration,movement[1]+style.y]
-        if (clip.track==='light') camera.light*=style.light
-        if (clip.track==='shake') {
-          const t = (frame-startOf(clip))/clip.duration
-          camera.x += Math.cos(t*42)*style.x*(1-t)
-          camera.y += Math.sin(t*53)*style.y*(1-t)
-        }
-      }
+      const { camera,movement }=frameState(frame)
+      const exportLayers=view.sceneLayers && new Set(view.sceneLayers)
       const stage = applyAppearance(p,camera)
       for (const clip of active) {
         if (renderTracks.has(clip.track)) continue
@@ -194,10 +232,9 @@ export function buildProject(project: Project, sources: ReadonlyMap<string,Effec
         const local = frame-startOf(clip)
         let c = colorAt(project.palette ?? source?.palette ?? defaultPalette,style.color)
         if (clip.combat.element && clip.combat.element!=='original' && !style.color) c = statusPalette[clip.combat.element]
-        const actor = ['action','character','weapon','trail'].includes(clip.track)
-        const draw = applyAppearance(stage,{ ...style,x:style.x+(actor ? movement[0] : 0)+clip.distance*local/clip.duration,y:style.y+(actor ? movement[1] : 0),opacity:style.opacity*(clip.track==='trail' ? style.trail : 1) })
+        const draw = applyAppearance(stage,appearanceFor(clip,frame,movement))
         if (project.kind==='weapon' && clip.track==='weapon') {
-          if (layer==='front') {
+          if (layer==='front' && (!exportLayers || exportLayers.has('weapon'))) {
             const weapon = project.combat.weapon
             const gear = arsenal[weapon==='auto' || weapon==='none' ? 'longsword' : weapon]
             drawGear(draw,project.combat.gear ? customizeGear(gear,project.combat.gear) : gear,[-10,0],0,1,0,local/projectFPS)
@@ -205,7 +242,7 @@ export function buildProject(project: Project, sources: ReadonlyMap<string,Effec
           continue
         }
         const data = resource(clip)
-        if (data.particles) {
+        if (data.particles && (!exportLayers || exportLayers.has(layer) || exportLayers.has('light'))) {
           const life = clip.combat.lifetime ?? 1
           const interval = Math.max(2,Math.round(9/clip.speed))
           data.particles.clear()
@@ -219,18 +256,17 @@ export function buildProject(project: Project, sources: ReadonlyMap<string,Effec
           const scene = solo ? data.solo ??= sceneFor(clip,source,true) : data.scene
           if (!scene) continue
           const t = timeFor(clip,frame,scene.duration,false)
-          const prev = clip===primary && clip.transition>local ? clips.filter(item => item.track==='action' && startOf(item)<startOf(clip)).sort((a,b) => startOf(b)-startOf(a))[0] : undefined
-          const prevScene = prev && resource(prev).scene
-          const blend = prev && prevScene ? { from:prevScene.poseAt(timeFor(prev,frame,prevScene.duration,false)),progress:local/clip.transition } : undefined
+          const blend=transitionFor(clip,frame)
           let mask: ReadonlySet<SceneLayer> | undefined
           if (clip.track==='action') {
             mask = new Set(settings(clip).layers.filter(part => (part!=='character' || visibleTracks.has('character') && !dedicatedActor) &&
               (part!=='weapon' || visibleTracks.has('weapon') && !dedicatedWeapon) && (part!=='target' || visibleTracks.has('target') && !dedicatedTarget) &&
               (part!=='trail' || visibleTracks.has('trail')) && (part!=='ground' || visibleTracks.has('ground')) && (part!=='light' || visibleTracks.has('light'))))
           }
+          if (exportLayers) mask=new Set([...(mask ?? layerSets[clip.track] ?? settings(clip).layers)].filter(part => exportLayers.has(part)))
           scene.draw(draw,t,layer,c,!solo && ['action','character','weapon','target','ground'].includes(clip.track),{ blend,debug:only || clip===primary ? overlays : undefined,mask,
             targetPlayback:layer==='front' && (clip.track==='target' || clip===primary) ? reactions(clip,frame/projectFPS) : undefined })
-        } else if (source && data.raster && layer==='front') {
+        } else if (source && data.raster && layer==='front' && (!exportLayers || exportLayers.has('front') || exportLayers.has('spell'))) {
           const fps = 'program' in source ? source.fps ?? FPS : FPS
           const t = timeFor(clip,frame,source.frames/fps,false)
           const index = Math.min(source.frames-1,Math.floor(t*fps))

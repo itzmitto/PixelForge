@@ -61,7 +61,7 @@ function combat(value: unknown,partial: boolean) {
       if (['visor','belt','trim','fabric','leather'].includes(k)) return hex(s)
       if (k==='name') return text(s,120)
       if (owns(k,armorChoices)) return oneOf(s,armorChoices[k as keyof typeof armorChoices])
-      if (k==='helmetVisible') return flag(s)
+      if (k==='helmetVisible' || k==='capeVisible') return flag(s)
       if (k==='body') return object(s) && Object.entries(s).every(([key,v]) => oneOf(key,bodyKeys) && number(v,.55,key==='mass' ? 2 : 1.6))
       if (['roughness','wear','damage'].includes(k)) return number(s,0,1)
       return armorNumeric.includes(k) && number(s,0,3)

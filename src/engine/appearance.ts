@@ -15,14 +15,19 @@ export type AppearanceKey = keyof typeof appearanceParameters
 export type Appearance = Record<AppearanceKey,number>
 export const identityAppearance: Appearance = { x:0,y:0,scaleX:1,scaleY:1,rotation:0,opacity:1,light:1 }
 
-export function applyAppearance(p: Painter, value: Appearance, pivot: Point = [0,0]) {
-  const { x, y, scaleX, scaleY, rotation, opacity, light } = value
-  if (x===0 && y===0 && scaleX===1 && scaleY===1 && rotation===0 && opacity===1 && light===1) return p
-  const angle = rotation*Math.PI/180, c = Math.cos(angle), s = Math.sin(angle)
-  function position(a: number,b: number) {
-    a -= pivot[0]; b -= pivot[1]
-    return [Math.round(a*scaleX*c-b*scaleY*s+x+pivot[0]),Math.round(a*scaleX*s+b*scaleY*c+y+pivot[1])] as const
+export function appearancePosition(value: Appearance, pivot: Point = [0,0]) {
+  const { x,y,scaleX,scaleY,rotation } = value
+  const angle=rotation*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle)
+  return (a: number,b: number): Point => {
+    a-=pivot[0];b-=pivot[1]
+    return [Math.round(a*scaleX*c-b*scaleY*s+x+pivot[0]),Math.round(a*scaleX*s+b*scaleY*c+y+pivot[1])]
   }
+}
+
+export function applyAppearance(p: Painter, value: Appearance, pivot: Point = [0,0]) {
+  const { x,y,scaleX,scaleY,rotation,opacity,light }=value
+  if (x===0 && y===0 && scaleX===1 && scaleY===1 && rotation===0 && opacity===1 && light===1) return p
+  const position=appearancePosition(value,pivot)
   // Fill enlarged source pixels at native resolution so upscaling cannot leave gaps.
   const nx = Math.ceil(scaleX), ny = Math.ceil(scaleY)
   return new class extends RasterPainter {

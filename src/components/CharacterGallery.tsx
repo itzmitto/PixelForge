@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Heart, SearchX } from 'lucide-react'
 import { characterFavorite, characterPreviews, knights } from '../characters/knights.ts'
 import type { CharacterPreview, KnightId } from '../characters/knights.ts'
@@ -19,6 +20,12 @@ interface Props {
 }
 
 export function CharacterGallery({ shown,selected,favorites,settings,animate,mode,facing,warm,select,favorite,reset }: Props) {
+  const [animationNames,setAnimationNames]=useState('')
+  function loadAnimationNames() {
+    if (!animationNames) void import('../characters/animations/catalog.ts').then(({animations}) => {
+      setAnimationNames(Object.values(animations).map(clip => clip.name).join(', '))
+    },() => setAnimationNames('Open Character Studio to browse animations.'))
+  }
   return <section className="gallery-section character-gallery" aria-labelledby="characters-title">
     <div className="gallery-header">
       <div className="section-title"><h1 id="characters-title">Character Gallery</h1><span className="count mono" aria-live="polite">{shown.length}</span></div>
@@ -38,6 +45,9 @@ export function CharacterGallery({ shown,selected,favorites,settings,animate,mod
             <p className="character-category">{category} <span aria-hidden="true">·</span> {armor} armor</p>
             <p><strong>Weapons</strong> {weapons.join(', ')}</p>
             <p><strong>Previews</strong> {Object.values(characterPreviews).join(', ')}</p>
+            <details onToggle={event => { if (event.currentTarget.open) loadAnimationNames() }}>
+              <summary>Editor animations</summary><p>{animationNames || 'Loading animations…'}</p>
+            </details>
             <button type="button" className="secondary-button" aria-label={`Select ${name} in Combat Studio`} aria-current={id===selected || undefined}
               onClick={() => select(id)}>{id===selected ? 'Open selected character' : 'Select character'}</button>
           </div>

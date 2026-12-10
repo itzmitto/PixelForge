@@ -456,6 +456,7 @@ body:has(.inspector[open]) { overflow: hidden; }
 .character-info { display: flex; flex: 1; flex-direction: column; align-items: start; gap: .38rem; padding: .8rem; }
 .character-info h2 { font-size: .98rem; line-height: 1.15; font-weight: 850; }
 .character-info p { margin: 0; font-size: .73rem; line-height: 1.45; color: var(--muted); }
+.character-info summary { color: var(--muted); font-size: .73rem; cursor: pointer; }
 .character-info strong { color: var(--text); font-weight: 750; margin-inline-end: .18rem; }
 .character-info .character-category { color: var(--mint); }
 .character-info .secondary-button { margin-top: auto; }

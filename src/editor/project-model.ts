@@ -110,7 +110,7 @@ export function projectFromDraft(draft: StudioDraft): Project {
   const speed = draft.speed ?? 1
   return { ...project,name:entry?.name ?? project.name,loop:draft.loop ?? project.loop,palette:draft.palette,
     combat:{...project.combat,...draft.combat,seed:draft.combat?.seed ?? draft.seed},
-    clips:[{ ...clip,speed,duration:Math.ceil(clip.duration/speed),combat:{showActor:draft.characters},
+    clips:[{ ...clip,speed,duration:Math.ceil(clip.duration/speed),combat:draft.characters===undefined ? {} : {showActor:draft.characters},
       keys:(draft.appearance ? (Object.keys(identityAppearance) as AppearanceKey[]).filter(key => draft.appearance![key]!==identityAppearance[key]).map(property => ({
         id:crypto.randomUUID(),frame:0,property,value:draft.appearance![property],curve:'linear' as const,
       })) : []) }] } satisfies Project
