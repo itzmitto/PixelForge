@@ -6,9 +6,9 @@ import type { AtlasOptions } from '../engine/export/options.ts'
 import type { Presentation } from '../engine/program.ts'
 import { NumberField, SelectField } from './SelectField.tsx'
 
-interface Props { effect: Effect; presentation: Presentation; studio: boolean; options?: AtlasOptions; onOptionsChange?: (options: AtlasOptions) => void; fullSequence?: boolean; staticSprite?: boolean }
+interface Props { effect: Effect; presentation: Presentation; studio: boolean; options?: AtlasOptions; onOptionsChange?: (options: AtlasOptions) => void; fullSequence?: boolean; staticSprite?: boolean; character?:boolean }
 
-export function ExportControls({ effect,presentation,studio,options,onOptionsChange,fullSequence,staticSprite }: Props) {
+export function ExportControls({ effect,presentation,studio,options,onOptionsChange,fullSequence,staticSprite,character }: Props) {
   const [local,setValues]=useState(standardExport)
   const values = options ?? local
   const job = useRef<AbortController>(undefined)
@@ -41,6 +41,13 @@ export function ExportControls({ effect,presentation,studio,options,onOptionsCha
     <div className="settings-fields">
       <SelectField name="Format" value={values.mode} onChange={next=>change('mode',next as AtlasOptions['mode'])} options={Object.entries(exportModes)} />
       {studio && <SelectField name="Render set" value={values.set} onChange={next=>change('set',next as AtlasOptions['set'])} options={Object.entries(renderSets)} />}
+      {character && <SelectField name="Square frame" value={values.width===values.height ? values.width : -1}
+        options={[[0,'Native stage'],[64,'64 pixels'],[128,'128 pixels'],[256,'256 pixels'],[512,'512 pixels'],[-1,'Custom']]} onChange={next => {
+          const size=Number(next)
+          if (size<0) return
+          const adjusted={...values,width:size,height:size,scale:1}
+          if (onOptionsChange) onOptionsChange(adjusted);else setValues(adjusted)
+        }} />}
       <SelectField name="Timing" value={values.timing} onChange={next=>change('timing',next as AtlasOptions['timing'])}
         options={[[ 'frames','Frame count' ],[ 'native','Native duration' ],[ 'custom','Custom duration' ]]} />
       <SelectField name="Loop mode" value={values.loopMode ?? 'source'} onChange={next=>change('loopMode',next as AtlasOptions['loopMode'])}
@@ -66,7 +73,7 @@ export function ExportControls({ effect,presentation,studio,options,onOptionsCha
     </div>
     <button className="secondary-button" disabled={busy} onClick={()=>{void save()}}><Download size={15} />{busy?'Rendering sprites…':'Download'}</button>
     {fullSequence && <button className="secondary-button" disabled={busy} onClick={() => { void save({timing:'native'}) }}>Export full duration</button>}
-    {staticSprite && <button className="secondary-button" disabled={busy} onClick={() => { void save({mode:'sheet',timing:'frames',count:1,background:null}) }}>Export static PNG</button>}
+    {staticSprite && <button className="secondary-button" disabled={busy} onClick={() => { void save({mode:'sheet',timing:'frames',count:1,background:null}) }}>Export first frame PNG</button>}
     {busy && <div className="studio-actions"><progress aria-label="Export progress" max={100} value={progress} /><button className="secondary-button" onClick={() => job.current?.abort()}>Cancel export</button></div>}
     {error && <p role="alert">{error}</p>}
   </details>

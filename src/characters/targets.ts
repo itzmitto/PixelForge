@@ -200,16 +200,21 @@ export function drawTarget(p: Painter, id: TargetId, x: number, t: number, wall:
       }
     }
   }
+  drawTargetReadout(p,x,xBase,definition.height,t,hits,last,age,opacity,health,damage,tuning,damageBefore)
+}
+
+export function drawTargetReadout(p: Painter, x: number, xBase: number, height: number, t: number, hits: readonly TargetHit[],
+  last: TargetHit | undefined, age: number, opacity: number, health: boolean, damage: boolean, tuning?: TargetTuning, damageBefore=0) {
   if (health) {
     const hp = clamp(1 - hits.filter(hit => hit.time<=t).reduce((sum, hit) => sum+hit.damage,damageBefore) / (tuning?.health ?? targetTuning.health))
-    const y = -definition.height-9
+    const y = -height-9
     stroke(p,[x-15,y],[x+15,y],2.2,'#242036',opacity)
     if (hp > 0) stroke(p,[x-14,y],[x-14+28*hp,y],0.7,hp < 0.35 ? '#dd7863' : '#9acf8d',opacity)
   }
   if (damage && last && age < 0.58) {
     const value = String(last.damage)
     for (const [i,c] of [...value].entries()) for (let y=0;y<5;y++) for (let u=0;u<3;u++) {
-      if (Number(digitRows[Number(c)][y]) & (4>>u)) p.plot(Math.round(xBase+i*4+u-2), Math.round(-definition.height-15-age*22+y), ink('#fff1bd'), opacity * (1-age/0.58))
+      if (Number(digitRows[Number(c)][y]) & (4>>u)) p.plot(Math.round(xBase+i*4+u-2), Math.round(-height-15-age*22+y), ink('#fff1bd'), opacity * (1-age/0.58))
     }
   }
 }

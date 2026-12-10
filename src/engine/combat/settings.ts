@@ -43,6 +43,7 @@ export interface CombatSettings {
   weapon: WeaponId | 'auto' | 'none'
   animation: ClipId | 'action'
   target: TargetId
+  targetCharacter?: KnightId
   facing: 'right' | 'left'
   view?: CharacterView
   showActor: boolean

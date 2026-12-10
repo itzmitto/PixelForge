@@ -80,7 +80,7 @@ export function buildProject(project: Project, sources: ReadonlyMap<string,Effec
   const reactionKey = (clip: Clip) => {
     const config = settings(clip)
     return clip.distance || clip.keys.some(key => ['x','y','scaleX','scaleY','rotation'].includes(key.property)) ? clip.id :
-      [config.target,config.facing,config.distance,config.targetY ?? 0].join(':')
+      [config.targetCharacter ?? config.target,config.facing,config.distance,config.targetY ?? 0].join(':')
   }
   for (const clip of clips) {
     if (clip.track==='marker') markers.push({ type:'marker',time:startOf(clip)/projectFPS,label:clip.name })

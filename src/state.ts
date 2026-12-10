@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { knights } from './characters/knights.ts'
+import type { KnightId } from './characters/knights.ts'
 import { canonicalEffectId } from './effects/taxonomy.ts'
 
 type Theme = 'dark' | 'light'
@@ -45,6 +47,11 @@ function readGallery(): GalleryPreferences {
 }
 
 export function usePreferences() {
+  const [character,setCharacter] = useState<KnightId>(() => {
+    const saved=read('character')
+    return typeof saved==='string' && Object.hasOwn(knights,saved) ? saved as KnightId : 'iron'
+  })
+  useEffect(() => store('character',character),[character])
   const [gallery,setGallery] = useState(readGallery)
   const [theme, setTheme] = useState<Theme>(() => read('theme') === 'light' ? 'light' : 'dark')
   const [favorites, setFavorites] = useState<ReadonlySet<string>>(() => {
@@ -66,7 +73,7 @@ export function usePreferences() {
     return updated
   }),[])
   return {
-    gallery,setGallery,toggleFavorite,
+    character,setCharacter,gallery,setGallery,toggleFavorite,
     theme,
     favorites,
     toggleTheme: () => setTheme(current => current === 'dark' ? 'light' : 'dark'),

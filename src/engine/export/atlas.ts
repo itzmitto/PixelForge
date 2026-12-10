@@ -1,5 +1,6 @@
 import type { Effect } from '../../effects/catalog.ts'
 import { prepareScene, stageGeometry, statusPalette } from '../combat/scene.ts'
+import { knights } from '../../characters/knights.ts'
 import { standardCombat } from '../combat/settings.ts'
 import type { SceneLayer } from '../combat/timeline.ts'
 import { Raster, Painter, ink } from '../painter.ts'
@@ -13,7 +14,7 @@ import type { AtlasOptions, RenderSet } from './options.ts'
 export * from './options.ts'
 
 const layers: Record<Exclude<RenderSet,'combat'>, readonly SceneLayer[]> = {
-  character:['character'],weapon:['weapon','light'],spell:['back','front','light'],target:['target','light'],
+  character:['character'],equipped:['character','weapon'],weapon:['weapon','light'],spell:['back','front','light'],target:['target','light'],
   ground:['ground'],back:['back','light'],front:['front','light'],light:['ground','back','character','weapon','target','front','light'],
 }
 const maxPixels = 40_000_000
@@ -94,7 +95,8 @@ export function createAtlas(effect: Effect, presentation: Presentation, options:
     const project=([x,y,z]: number[])=>({x:(x+offset[0])*scale,y:(y+offset[1])*scale,z:z*scale})
     return { weapon:project(pins.weapon),shield:project(pins.shield),cape:project(pins.cape) }
   })
-  const name = `${animationId}${options.set === 'combat' ? '' : '-'+options.set}`
+  const character = scene && knights[settings.knight]
+  const name = `${scene?.animation ? settings.knight+'-'+animationId.replace(/^knight-/, '') : animationId}${options.set === 'combat' ? '' : '-'+options.set}`
   const sheetFile = (page:number) => `${name}${pages.length>1 ? '-'+String(page+1).padStart(2,'0') : ''}.png`
   const metadata = {
     frames,
@@ -111,6 +113,10 @@ export function createAtlas(effect: Effect, presentation: Presentation, options:
         hitStopTimings:markers.filter(m=>m.type==='impact freeze').map(m=>({frame:m.frame,time:m.time,duration:m.stop})),
         projectileReleaseFrames:markers.filter(m=>m.type==='release').map(m=>m.frame),
         palette,seed,characterVariant:scene ? settings.knight : undefined,orientation:settings.facing,
+        character:character && { id:settings.knight,name:character[0],category:character[1],armorClass:character[2],
+          facing:settings.facing,view:settings.view ?? 'three-quarter' },
+        armorPalette:scene && { metal:scene.armor.metal,cape:scene.armor.cloth,fabric:scene.armor.fabricRamp,
+          leather:scene.armor.leatherRamp,ornament:scene.armor.trimRamp,visor:scene.armor.visor },
         layers:scene ? applied.layers : undefined,renderSet:options.set,columns:layout.columns,padding,
       },
     },

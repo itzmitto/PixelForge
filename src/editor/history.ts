@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 
 export function useHistory<T>(initial: T) {
   const [state,setState] = useState({ value:initial, past:[] as T[], future:[] as T[], group:'', time:0 })
-  function change(update: T | ((value: T) => T), group = '') {
+  const change = useCallback((update: T | ((value: T) => T), group = '') => {
     const time = Date.now()
     setState(current => {
       const value = typeof update==='function' ? (update as (value: T) => T)(current.value) : update
@@ -10,7 +10,7 @@ export function useHistory<T>(initial: T) {
       const merge = group && group===current.group && time-current.time<650
       return { value, past:merge ? current.past : [...current.past.slice(-39),current.value], future:[], group,time }
     })
-  }
+  },[])
   function undo() {
     setState(current => current.past.length ? { ...current, value:current.past.at(-1)!, past:current.past.slice(0,-1),
       future:[current.value,...current.future], group:'' } : current)
@@ -19,7 +19,7 @@ export function useHistory<T>(initial: T) {
     setState(current => current.future.length ? { ...current, value:current.future[0], past:[...current.past,current.value],
       future:current.future.slice(1), group:'' } : current)
   }
-  function reset(value: T) { setState({ value,past:[],future:[],group:'',time:0 }) }
+  const reset = useCallback((value: T) => setState({ value,past:[],future:[],group:'',time:0 }),[])
   return { value:state.value, change, undo, redo, reset, canUndo:!!state.past.length, canRedo:!!state.future.length }
 }
 

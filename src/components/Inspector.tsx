@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useDeferredValue, useLayoutEffect, useMemo
 import { ChevronDown, Heart, Maximize, Minimize, Pause, Play, Repeat2, RotateCcw, StepBack, StepForward, X } from 'lucide-react'
 import { palettes } from '../effects/taxonomy.ts'
 import { findEntry, library } from '../effects/library.ts'
+import type { KnightId } from '../characters/knights.ts'
 import type { LibraryEntry } from '../effects/library.ts'
 import type { Effect } from '../effects/catalog.ts'
 import { FPS } from '../engine/pixels.ts'
@@ -29,6 +30,7 @@ interface Props {
   configure?: typeof configureCombatEffect
   error?: string
   favorite: boolean
+  character: KnightId
   reducedMotion: boolean
   onClose: () => void
   onStudio: (draft: StudioDraft) => void
@@ -40,7 +42,7 @@ interface Props {
 const defaults = { combat:standardCombat, appearance:identityAppearance, paletteName:'original' as keyof typeof palettes | 'original',
   customPalette:undefined as Palette | undefined, seed:undefined as number | undefined, speed:1, loop:true, blendSeconds:.18 }
 
-export function Inspector({ entry,effect,configure,error,favorite,reducedMotion,onClose,onFavorite,onSelect,onAdjacent,onStudio }: Props) {
+export function Inspector({ entry,effect,configure,error,favorite,character,reducedMotion,onClose,onFavorite,onSelect,onAdjacent,onStudio }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   const [expanded,setExpanded] = useState(false)
@@ -54,7 +56,7 @@ export function Inspector({ entry,effect,configure,error,favorite,reducedMotion,
   const [showCharacter,setShowCharacter] = useState(true)
   const [debug,setDebug] = useState<Overlay[]>([])
   const [diagnostics,setDiagnostics] = useState(false)
-  const history = useHistory(defaults)
+  const history = useHistory({...defaults,combat:{...standardCombat,knight:character}})
   const { combat,appearance,paletteName,customPalette,seed,speed,loop,blendSeconds } = history.value
   const edit = <K extends keyof typeof defaults>(key: K,value: (typeof defaults)[K],group?: string) => history.change(current => ({...current,[key]:value}),group)
   const [blend,setBlend] = useState<{ id:string; from:StagedPose; duration:number }>()

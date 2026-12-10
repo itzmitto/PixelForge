@@ -60,3 +60,13 @@ export const characterPreviews = {
   equipment: 'Equipment',
 } as const satisfies Record<ClipId & ('idle' | 'walking' | 'running' | 'combatIdle' | 'sword' | 'staff' | 'damage' | 'death') | 'equipment', string>
 export type CharacterPreview = keyof typeof characterPreviews
+
+export function characterAttack(grip: import('../weapons/geometry.ts').Grip): ClipId {
+  switch (grip) {
+    case 'heavy': return 'heavy'
+    case 'thrust': return 'thrust'
+    case 'dual': return 'dual'
+    case 'bow': return 'bow'
+    default: return 'sword'
+  }
+}

@@ -1,11 +1,17 @@
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
+import { getArmor } from '../characters/armor.ts'
+import { characterAttack, knights } from '../characters/knights.ts'
+import { animationEffect, configureCombatEffect } from '../effects/repertoire/effect.ts'
+import { arsenal } from '../weapons/catalog.ts'
 import { animations } from '../characters/animations/catalog.ts'
 import { EffectCanvas, combatStageStyle } from '../components/EffectCanvas.tsx'
 import { CombatControls } from '../components/CombatControls.tsx'
 import { ExportControls } from '../components/ExportControls.tsx'
 import { KnightTuningControls, TargetTuningControls, WeaponTuningControls } from '../components/TuningControls.tsx'
 import { NumberField, SelectField } from '../components/SelectField.tsx'
+import type { ClipId } from '../characters/animations/catalog.ts'
+import { poseRates } from '../engine/combat/timeline.ts'
 import { overlays } from '../engine/combat/settings.ts'
 import type { Overlay } from '../engine/combat/settings.ts'
 import type { Effect } from '../effects/catalog.ts'
@@ -17,18 +23,28 @@ import { buildProject, projectSources } from './project-render.ts'
 import { ClipEditor } from './ClipEditor.tsx'
 import { TimelineEditor } from './TimelineEditor.tsx'
 import { endOf,lengthOf,maxClips,maxProjectFrames,newClip,newProject,projectFromDraft,projectFPS,projectKinds,startOf,tracks,usesSource } from './project-model.ts'
-import type { Clip,Project,ProjectKind,StudioDraft,Track } from './project-model.ts'
+import type { CharacterSelection,Clip,Project,ProjectKind,StudioDraft,Track } from './project-model.ts'
 
-const panels = { scene:'Combat Studio',spell:'Spell Builder',combo:'Combo Builder',timeline:'Timeline',knight:'Knight Studio',weapon:'Weapon Studio',target:'Targets',saved:'Saved Projects' } as const
+const panels = { scene:'Combat Studio',spell:'Spell Builder',combo:'Combo Builder',timeline:'Timeline',knight:'Character Studio',weapon:'Weapon Studio',target:'Targets',saved:'Saved Projects' } as const
 type Panel = keyof typeof panels
 const emptySources = new Map<string,Effect>()
 const spellTracks = ['spell','projectile','particle','status','ground','impact','trail','light','character','target','marker'] as const
 const comboTracks = ['action','character','movement','weapon','projectile','impact','target','camera','shake','marker'] as const
 
-export default function ProjectStudio({draft,reducedMotion,onClose}: { draft:StudioDraft; reducedMotion:boolean; onClose:()=>void }) {
+export const prepareCharacter = getArmor
+
+export default function ProjectStudio({draft,open,characterRequest,reducedMotion,onClose}: {
+  draft:StudioDraft; open:boolean; characterRequest?:CharacterSelection; reducedMotion:boolean; onClose:()=>void
+}) {
   const initial = draft.effect
   const [first] = useState(() => projectFromDraft(draft))
   const history = useHistory(first)
+  const { change,reset }=history
+  const draftRef=useRef(draft)
+  const runtime=useRef({})
+  const [previewAnimation,setPreviewAnimation]=useState<ClipId | 'equipment'>()
+  const [previewFPS,setPreviewFPS]=useState(30)
+  const [signatureAttack,setSignatureAttack]=useState(false)
   const project = history.value
   const renderProject = useDeferredValue(project)
   const [panel,setPanel] = useState<Panel>(first.kind==='spell' && draft.appearance ? 'spell' : 'scene')
@@ -55,45 +71,80 @@ export default function ProjectStudio({draft,reducedMotion,onClose}: { draft:Stu
   const position = useRef(0)
   const removed = useRef(new Set<string>())
   const selected = project.clips.find(clip => clip.id===selectedId)
-  const design = panel==='weapon' || panel==='knight' || panel==='target' ? panel : undefined
+  const design = panel==='weapon' || panel==='target' ? panel : undefined
+  const characterPanel=panel==='knight'
+  const characterMode=previewAnimation ?? (project.combat.animation==='action' ? 'idle' : project.combat.animation)
+  const characterAnimation=characterMode==='equipment' ? 'combatIdle' : characterMode
+  const characterEffect=useMemo(() => characterPanel ? animationEffect(characterAnimation) : undefined,[characterPanel,characterAnimation])
+  const characterCombat=useMemo(() => {
+    const combat=renderProject.combat
+    const weapon=knights[combat.knight][3]
+    const signature=signatureAttack && arsenal[weapon].grip!=='cast' && combat.weapon==='auto'
+    return { ...combat,animation:'action' as const,weapon:signature ? weapon : combat.weapon,
+      actorX:38,actorY:0,stageWidth:160,stageHeight:128,groundY:0,showActor:true,showTarget:false,
+      layers:['character','weapon','light'] as const,poseRate:60 as const,smooth:true }
+  },[renderProject.combat,signatureAttack])
+  const visualCharacter=useMemo(() => characterEffect ? configureCombatEffect(characterEffect,characterCombat,runtime.current,previewFPS).effect : undefined,
+    [characterEffect,characterCombat,previewFPS])
   const renderModel = useMemo(() => {
     if (!design || renderProject.kind===design && !(design==='weapon' && weaponSwing)) return renderProject
     const swing = design==='weapon' && weaponSwing
     const preview = newProject('horizontal-slash',swing ? 'combo' : design)
     return { ...renderProject,id:renderProject.id+'-'+design+(swing ? '-swing' : ''),kind:swing ? 'scene' : design,clips:preview.clips,
-      combat:{ ...renderProject.combat,animation:design==='knight' ? renderProject.combat.animation==='action' ? 'idle' : renderProject.combat.animation : 'action',
+      combat:{ ...renderProject.combat,animation:'action',
         showActor:true,showTarget:design==='target' || swing,health:design==='target' } } satisfies Project
   },[renderProject,design,weaponSwing])
   const sourceKey = useMemo(() => renderModel.clips.filter(clip => usesSource(clip.track)).map(clip => clip.effect).sort().filter((id,i,all) => i===0 || id!==all[i-1]).join(','),[renderModel.clips])
   const [sources,setSources] = useState<{ key:string; effects:ReadonlyMap<string,Effect> }>()
-  const ready = panel==='saved' ? undefined : sourceKey ? (sources?.key===sourceKey ? sources.effects : undefined) : emptySources
-  const liveModel = useMemo(() => ready ? buildProject(renderModel,ready,solo,debug) : undefined,[renderModel,ready,solo,debug])
+  const ready = panel==='saved' || characterPanel ? undefined : sourceKey ? (sources?.key===sourceKey ? sources.effects : undefined) : emptySources
+  const timelineModel = useMemo(() => ready ? buildProject(renderModel,ready,solo,debug) : undefined,[renderModel,ready,solo,debug])
+  const liveModel = visualCharacter ?? timelineModel
   const exportModel = useMemo(() => ready && renderProject===project ? buildProject(renderModel,ready) : undefined,[project,ready,renderProject,renderModel])
   const timeline = panel==='scene' || panel==='spell' || panel==='combo' || panel==='timeline'
   const playlist = panel==='spell' ? spellTracks : panel==='combo' ? comboTracks : Object.keys(tracks) as Track[]
+  const playbackFPS = liveModel?.fps ?? projectFPS
   const frames = liveModel?.frames ?? (solo ? selected?.duration ?? 1 : lengthOf(project))
-  const range = project.range && !solo ? [Math.min(frames-1,project.range[0]),Math.min(frames-1,project.range[1])] as const : undefined
+  const range = project.range && !solo && !characterPanel ? [Math.min(frames-1,project.range[0]),Math.min(frames-1,project.range[1])] as const : undefined
 
   useLayoutEffect(() => {
+    if (draftRef.current===draft) return
+    draftRef.current=draft
+    const next=projectFromDraft(draft)
+    reset(next)
+    setPanel(next.kind==='spell' && draft.appearance ? 'spell' : 'scene')
+    setSelected(next.clips[0].id);setTrack(next.clips[0].track);setSolo(undefined)
+    setPreviewAnimation(undefined);setSignatureAttack(false);setRestart(value => value+1)
+  },[draft,reset])
+  useLayoutEffect(() => {
+    if (!characterRequest) return
+    const { id,mode,facing }=characterRequest
+    change(current => ({ ...current,combat:{...current.combat,knight:id,facing,armor:current.combat.knight===id ? current.combat.armor : undefined} }))
+    setPanel('knight');setSolo(undefined)
+    setSignatureAttack(mode==='sword')
+    setPreviewAnimation(mode==='sword' ? characterAttack(arsenal[knights[id][3]].grip) : mode)
+    setPlaying(!reducedMotion && mode!=='equipment');setRestart(value => value+1)
+  },[characterRequest,change,reducedMotion])
+  useLayoutEffect(() => {
+    if (!open) return
     const node = dialog.current
     const opener = document.activeElement
     node?.showModal()
     close.current?.focus()
     return () => { node?.close();if (opener instanceof HTMLElement) opener.focus() }
-  },[])
+  },[open])
   useEffect(() => {
     let current = true
     void listProjects().then(projects => { if (current) setSaved(projects) },reason => { if (current) setError(String(reason)) })
     return () => { current=false }
   },[])
   useEffect(() => {
-    if (!sourceKey || panel==='saved') return
+    if (!sourceKey || panel==='saved' || characterPanel || !open || sources?.key===sourceKey) return
     const controller = new AbortController()
     void projectSources(sourceKey.split(','),controller.signal).then(effects => {
       if (!controller.signal.aborted) setSources({ key:sourceKey,effects })
     },reason => { if (!controller.signal.aborted) setError(String(reason)) })
     return () => controller.abort()
-  },[sourceKey,retry,panel])
+  },[sourceKey,retry,panel,open,sources?.key,characterPanel])
 
   const persist = useCallback(async (value: Project,notice = false) => {
     if (removed.current.has(value.id)) return
@@ -112,7 +163,7 @@ export default function ProjectStudio({draft,reducedMotion,onClose}: { draft:Stu
   },[project,first,persist])
   function onFrame(frame:number) {
     position.current = frame
-    const label = `${frame+1} / ${frames} frames · ${(frame/projectFPS).toFixed(2)} s`
+    const label = `${frame+1} / ${frames} frames · ${(frame/playbackFPS).toFixed(2)} s`
     if (scrubber.current) { scrubber.current.value = String(frame);scrubber.current.setAttribute('aria-valuetext',label) }
     if (readout.current) readout.current.value = label
     if (playhead.current) playhead.current.style.left = `${100*frame/frames}%`
@@ -163,7 +214,7 @@ export default function ProjectStudio({draft,reducedMotion,onClose}: { draft:Stu
     setPanel(next.kind==='palette' || next.kind==='export' ? 'scene' : next.kind)
     setSelected(next.clips[0]?.id ?? '')
     setTrack(next.clips[0]?.track ?? 'action')
-    setSolo(undefined);position.current=0;setRestart(value => value+1);setMessage('');setError('')
+    setSolo(undefined);setPreviewAnimation(undefined);setSignatureAttack(false);position.current=0;setRestart(value => value+1);setMessage('');setError('')
   }
   function choosePanel(next: Panel) {
     setPanel(next);setSolo(undefined)
@@ -237,7 +288,7 @@ export default function ProjectStudio({draft,reducedMotion,onClose}: { draft:Stu
         <div className="inspector-body">
           <div className="preview-panel min-w-0">
             <div className="inspector-stage" data-combat data-ground={project.combat.ground} style={{...combatStageStyle(liveModel ? {...liveModel,characters:true} : {size:[256,144]}), ...(project.background ? {background:project.background} : {})}} data-background={project.background ? 'Custom' : 'Checkerboard'} role="img" aria-label="Project preview">
-              <EffectCanvas effect={liveModel} playing={playing} loop={project.loop} range={range} restart={restart} ref={seek} onFrame={onFrame} onEnd={onEnd} />
+              <EffectCanvas effect={liveModel} playing={open && playing && (!characterPanel || characterMode!=='equipment')} loop={project.loop} range={range} restart={restart} ref={seek} onFrame={onFrame} onEnd={onEnd} />
               {!liveModel && <span className="stage-status mono" role="status">Preparing project preview…</span>}
             </div>
             <div className="timeline"><output className="mono timeline-readout" ref={readout} aria-live="off" />
@@ -272,8 +323,18 @@ export default function ProjectStudio({draft,reducedMotion,onClose}: { draft:Stu
             </details>}
             {panel==='scene' && <CombatControls value={project.combat} action={selected && ready?.get(selected.effect) && 'program' in ready.get(selected.effect)! ? (ready.get(selected.effect) as import('../effects/catalog.ts').AuthoredEffect).combat : undefined}
               onChange={(combat,group) => history.change({...project,combat},group)} defaultSeed={1} blendSeconds={(selected?.transition ?? 0)/projectFPS} onBlendChange={value => { if (selected) updateClip({...selected,transition:Math.round(value*projectFPS)},'transition') }} />}
-            {panel==='knight' && <details className="inspector-group" open><summary>Knight design</summary><SelectField name="Preview animation" value={project.combat.animation==='action' ? 'idle' : project.combat.animation}
-                options={Object.entries(animations).map(([id,item]) => [id,item.name])} onChange={animation => history.change({...project,combat:{...project.combat,animation:animation as Project['combat']['animation']}})} /><KnightTuningControls value={project.combat} onChange={(combat,group) => history.change({...project,combat},group)} /><button className="secondary-button" onClick={() => saveAs('knight')}>Save knight preset</button></details>}
+            {characterPanel && <details className="inspector-group" open><summary>{knights[project.combat.knight][0]}</summary>
+              <div className="settings-fields"><SelectField name="Preview animation" value={characterMode}
+                options={[[ 'equipment','Equipment' ],...Object.entries(animations).map(([id,item]) => [id,item.name] as const)]} onChange={animation => {
+                  setPreviewAnimation(animation as ClipId | 'equipment');setSignatureAttack(false);setRestart(value => value+1)
+                  setPlaying(animation!=='equipment' && !reducedMotion)
+                }} />
+                <SelectField name="Playback FPS" value={previewFPS} options={poseRates.map(fps => [fps,`${fps} fps`])} onChange={fps => setPreviewFPS(Number(fps))} />
+              </div>
+              <KnightTuningControls value={project.combat} onChange={(combat,group) => history.change({...project,combat},group)} />
+              <button className="secondary-button" onClick={() => saveAs('knight')}>Save character preset</button>
+            </details>}
+
             {panel==='weapon' && <details className="inspector-group" open><summary>Weapon design</summary><button className="secondary-button" aria-pressed={weaponSwing} onClick={() => setWeaponSwing(!weaponSwing)}>Preview swing</button><WeaponTuningControls value={project.combat} onChange={(combat,group) => history.change({...project,combat},group)} /><button className="secondary-button" onClick={() => saveAs('weapon')}>Save weapon preset</button></details>}
             {panel==='target' && <details className="inspector-group" open><summary>Target design</summary><TargetTuningControls value={project.combat} onChange={(combat,group) => history.change({...project,combat},group)} /><button className="secondary-button" onClick={() => saveAs('target')}>Save target preset</button></details>}
             <details className="inspector-group"><summary>Apply a preset</summary>
@@ -282,8 +343,8 @@ export default function ProjectStudio({draft,reducedMotion,onClose}: { draft:Stu
                 if (!preset) return
                 const combat = project.combat
                 if (preset.kind==='weapon') history.change({...project,combat:{...combat,weapon:preset.combat.weapon,gear:preset.combat.gear}})
-                if (preset.kind==='knight') history.change({...project,combat:{...combat,knight:preset.combat.knight,armor:preset.combat.armor,shield:preset.combat.shield,weapon:preset.combat.weapon}})
-                if (preset.kind==='target') history.change({...project,combat:{...combat,target:preset.combat.target,targetTuning:preset.combat.targetTuning,health:preset.combat.health}})
+                if (preset.kind==='knight') history.change({...project,combat:{...combat,knight:preset.combat.knight,armor:preset.combat.armor,shield:preset.combat.shield,weapon:preset.combat.weapon,view:preset.combat.view,facing:preset.combat.facing}})
+                if (preset.kind==='target') history.change({...project,combat:{...combat,target:preset.combat.target,targetCharacter:preset.combat.targetCharacter,targetTuning:preset.combat.targetTuning,health:preset.combat.health}})
                 if (preset.kind==='palette') history.change({...project,palette:preset.palette})
                 if (preset.kind==='timeline') history.change({...project,tracks:preset.tracks,range:preset.range,loop:preset.loop})
                 if (preset.kind==='export') history.change({...project,export:preset.export})
@@ -294,6 +355,8 @@ export default function ProjectStudio({draft,reducedMotion,onClose}: { draft:Stu
               }} />)}</div>
               <div className="studio-actions"><button className="secondary-button" onClick={() => saveAs('palette')}>Save palette</button><button className="secondary-button" onClick={() => saveAs('timeline')}>Save timeline setup</button><button className="secondary-button" onClick={() => saveAs('export')}>Save export settings</button></div>
             </details>
+            {characterEffect && <ExportControls effect={characterEffect} presentation={{ combat:characterCombat }} studio character
+              options={project.export} onOptionsChange={value => change({...project,export:value},'export')} fullSequence staticSprite />}
             {exportModel && <ExportControls effect={exportModel} presentation={{}} studio={false} options={project.export} onOptionsChange={value => history.change({...project,export:value},'export')} fullSequence staticSprite={renderModel.kind==='weapon'} />}
             <details className="inspector-group"><summary>Overlays and shortcuts</summary>
               <div className="settings-fields">{overlays.map(item => <label className="glow-field" key={item}><input type="checkbox" checked={debug.includes(item)} onChange={event => setDebug(event.currentTarget.checked ? [...debug,item] : debug.filter(value => item!==value))} /> {item}</label>)}</div>

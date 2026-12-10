@@ -47,16 +47,15 @@ export function animationEffect(id: ClipId): AuthoredEffect {
 }
 
 type Configuration = { effect: AuthoredEffect; scene: ReturnType<typeof prepareScene> | undefined }
-const workspaces = new WeakMap<object,{ pool:SceneWorkspace; recent:{ effect:AuthoredEffect; settings:import('../../engine/combat/settings.ts').CombatSettings; configured:Configuration }[] }>()
+const workspaces = new WeakMap<object,{ pool:SceneWorkspace; recent:{ effect:AuthoredEffect; settings:import('../../engine/combat/settings.ts').CombatSettings; configured:Configuration; fps:number }[] }>()
 
-export function configureCombatEffect(effect: AuthoredEffect, settings: import('../../engine/combat/settings.ts').CombatSettings, runtime?: object): Configuration {
+export function configureCombatEffect(effect: AuthoredEffect, settings: import('../../engine/combat/settings.ts').CombatSettings, runtime?: object, fps = Math.max(FPS,settings.poseRate)): Configuration {
   if (!effect.combat) return { effect, scene: undefined }
   let workspace = runtime && workspaces.get(runtime)
   if (runtime && !workspace) { workspace = { pool:{},recent:[] };workspaces.set(runtime,workspace) }
-  const cached = workspace?.recent.find(entry => entry.effect===effect && entry.settings===settings)
+  const cached = workspace?.recent.find(entry => entry.effect===effect && entry.settings===settings && entry.fps===fps)
   if (cached) return cached.configured
   const scene = prepareScene(effect.combat,settings,settings.seed ?? effect.seed,workspace?.pool)
-  const fps = Math.max(FPS,settings.poseRate)
   const frames = Math.ceil(scene.duration*fps)
   const configured: AuthoredEffect = {
     ...effect, ...stageGeometry(settings), frames, fps, palette:settings.element === 'original' ? effect.palette : statusPalette[scene.status], poster: Math.min(frames-1,Math.round(effect.poster/effect.frames*frames)),loop:scene.loop,
@@ -65,7 +64,7 @@ export function configureCombatEffect(effect: AuthoredEffect, settings: import('
   }
   const result = { effect:configured,scene }
   if (workspace) {
-    workspace.recent.unshift({ effect,settings,configured:result })
+    workspace.recent.unshift({ effect,settings,configured:result,fps })
     if (workspace.recent.length>5) workspace.recent.pop()
   }
   return result

@@ -7,9 +7,9 @@ export const smooth=(n:number)=>{const u=sat(n);return u*u*(3-2*u)}
 export const fade=(t:number,a:number,b:number)=>1-smooth((t-a)/(b-a))
 export const TAU=Math.PI*2
 export function pixel(p:Painter,x:number,y:number,c:string,a=1){if(a>0)p.plot(Math.round(x),Math.round(y),ink(c),sat(a))}
-export function weaponPoint(hand: XY, angle: number, x: number, y = 0): XY {
+export function weaponPoint(hand: XY, angle: number, x: number, y = 0, projection = 1): XY {
   const c = Math.cos(angle), s = Math.sin(angle)
-  return [hand[0] + x * c - y * s, hand[1] + x * s + y * c]
+  return [hand[0] + (x * c - y * s)*projection, hand[1] + x * s + y * c]
 }
 
 type Shape = { points: readonly XY[]; color: string }

@@ -1,9 +1,11 @@
+interface ClipRange { first:number; count:number; poster:number }
 interface SpriteFrame { x:number; y:number; w:number; h:number; end:number }
 interface Sprite {
   image: ImageBitmap | HTMLImageElement
   frames: readonly SpriteFrame[]
   duration: number
   poster: number
+  clips?: ReadonlyMap<string,Sprite>
 }
 
 type Entry = { refs: number; bytes: number; request: Promise<Sprite>; sprite?: Sprite; expires?: number; priority: number; controller: AbortController }
@@ -80,7 +82,16 @@ async function load(path: string, signal: AbortSignal): Promise<Sprite> {
     throw new Error('Preview frame exceeds the image')
   }
   const poster=metadata.meta?.poster
-  return {image,frames,duration:end,poster:Number.isInteger(poster)&&poster>=0&&poster<frames.length?poster:0}
+  const clips = new Map<string,Sprite>()
+  for (const [key,entry] of Object.entries(metadata.meta?.clips ?? {})) {
+    const { first,count,poster } = (entry ?? {}) as Partial<ClipRange>
+    if (typeof first!=='number' || typeof count!=='number' || typeof poster!=='number' || ![first,count,poster].every(Number.isInteger) ||
+        first<0 || count<1 || first+count>frames.length || poster<0 || poster>=count) continue
+    const offset=frames[first-1]?.end ?? 0
+    const range=frames.slice(first,first+count).map(frame => ({ ...frame,end:frame.end-offset }))
+    clips.set(key,{ image,frames:range,duration:range.at(-1)!.end,poster })
+  }
+  return {image,frames,duration:end,poster:Number.isInteger(poster)&&poster>=0&&poster<frames.length?poster:0,clips}
 }
 
 export function previewStats() { return { bytes: memory, entries: assets.size, queued: jobs.length } }

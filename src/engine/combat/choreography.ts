@@ -1,5 +1,9 @@
 import { poseAt, handAt } from '../../effects/combat-actor.ts'
 import type { Pose, PoseKey } from '../../effects/combat-actor.ts'
+import { getArmor } from '../../characters/armor.ts'
+import type { CharacterArmor } from '../../characters/armor.ts'
+import type { CharacterView } from '../../characters/knights.ts'
+import { solveKnight, viewAngle } from '../../effects/combat-knight-rig.ts'
 import { weaponPoint } from '../../effects/combat-weapons.ts'
 import { crouch, lift, pose, ready, settle, smoothKey, step } from '../../characters/animations/poses.ts'
 import { aim, chant, drawn, extended, gather } from '../../characters/animations/offense.ts'
@@ -21,6 +25,7 @@ export interface StagedPose {
   offTip: Point
   draw: number
   shield: boolean
+  projection: number
 }
 
 export function weaponMotion(gear: Gear, action: Action, target: Point) {
@@ -39,7 +44,7 @@ export function weaponMotion(gear: Gear, action: Action, target: Point) {
   return []
 }
 
-export function preparePose(action: Action, gear: Gear | undefined, target: Point, stageX = 0, stageY = 0) {
+export function preparePose(action: Action, gear: Gear | undefined, target: Point, stageX = 0, stageY = 0, armor: CharacterArmor = getArmor(), view?: CharacterView, wind = 0) {
   let keys: PoseKey[]
   let rotation: readonly (readonly [number, number])[]
   const swings = gear ? weaponMotion(gear, action, target) : []
@@ -47,6 +52,8 @@ export function preparePose(action: Action, gear: Gear | undefined, target: Poin
   let bowRelease = -1
   let shield = false
   let base = -58
+  const build = armor.body
+  const projection = Math.max(.29,Math.cos(viewAngle(view)))
   const strikePoint: Point = gear?.contact ?? [gear?.length ?? 0,0]
   if ('clip' in action) {
     const clip = animations[action.clip]
@@ -79,7 +86,7 @@ export function preparePose(action: Action, gear: Gear | undefined, target: Poin
     base += stageX
     if (isBow) bowRelease = swings[0][0] - swings[0][1]*.32
     for (const [i,[hit,wind,start,contact,end,slide,hand]] of swings.entries()) {
-      const opening = Math.max(i ? swings[i-1][0]+.048 : .055, hit-wind*Math.min(1.38,.83+gear.weight*.17))
+      const opening = Math.max(i ? swings[i-1][0]+.048 : .055, hit-wind*Math.min(1.52,.83+gear.weight*.17+(build.mass-1)*.19))
       const release = Math.max(opening+.013,hit-wind*.32)
       const offhand = hand === 1
       const startPose = gravity ? lift(drawn, gravity*.54) : drawn
@@ -95,7 +102,7 @@ export function preparePose(action: Action, gear: Gear | undefined, target: Poin
       const yy = Math.max(-41,Math.min(-14,(ground ? -1 : target[1])-point[1]))
       const hitBody = ranged ? aim : offhand ? pose({ ...impact,rear: [18,yy],rearDepth: 6,hand: [6,-19] })
         : pose({ ...impact,hand: [21,yy],elbow: [12,yy+4] })
-      const handLocal = handAt(hitBody,offhand ? 1 : 0)
+      const handLocal = handAt({...hitBody,build,turn:.24+gear.weight*.09,hipTurn:.24,look:-.12},offhand ? 1 : 0)
       const tip = weaponPoint(handLocal,contact,...strikePoint)
       const root = ranged ? offset*.46 : Math.max(0,Math.min(96,target[0]-base-tip[0]-1))
       keys.push([opening,{ ...windPose,turn:-.23-gear.weight*.1,hipTurn:-.12,look:.13,root: i ? Math.max(0,root-9) : offset*.18 },smoothKey],
@@ -165,22 +172,36 @@ export function preparePose(action: Action, gear: Gear | undefined, target: Poin
       : mix(angleAt(next-1),angleAt(next),ease((u-rotation[next-1][0])/(rotation[next][0]-rotation[next-1][0]),'smooth'))
     const moving = !!swings.length && gear?.grip!=='bow' && gear?.grip!=='cast'
     const plant = moving && body.backFoot[1]>-3 ? Math.min(7,Math.max(0,body.root*.44)) : 0
-    let q = { ...body,root:body.root+base+(swings.length ? 0 : stageX),
+    const loop = 'clip' in action && animations[action.clip].loop
+    const inPast = (age: number) => poseAt(keys,loop ? (u-age+1)%1 : Math.max(0,u-age))
+    const recent = inPast(Math.min(.13,.065/actionSeconds))
+    const earlier = inPast(Math.min(.19,.132/actionSeconds))
+    const sway = (q: Pose) => q.root+q.chest[0]*.78+(q.turn ?? 0)*8+(q.roll ?? 0)*3
+    // Delayed samples give deterministic inertia under playback, scrubbing, and export.
+    const velocity = sway(body)-sway(recent)
+    const acceleration = velocity-(sway(recent)-sway(earlier))
+    const wake = Math.max(-13,Math.min(11,-velocity*.61-acceleration*.46+wind*.036))
+    const lift = Math.max(-4,Math.min(8,(body.hip[1]-recent.hip[1])*.85+(recent.hip[1]-earlier.hip[1])*.34))
+    let q: Pose = { ...body,build,cloth:[wake,lift],root:body.root+base+(swings.length ? 0 : stageX),
       backFoot:[body.backFoot[0]-plant,body.backFoot[1]] as Point }
     if (stageY) q = { ...q, hip:[q.hip[0],q.hip[1]+stageY],chest:[q.chest[0],q.chest[1]+stageY],hand:[q.hand[0],q.hand[1]+stageY],
       elbow:[q.elbow[0],q.elbow[1]+stageY],rear:[q.rear[0],q.rear[1]+stageY],frontFoot:[q.frontFoot[0],q.frontFoot[1]+stageY],backFoot:[q.backFoot[0],q.backFoot[1]+stageY] }
-    const main = handAt(q)
+    const rawMain = handAt(q)
     const bowDraw = bowRelease >= 0 ? ease((u-(bowRelease-.24))/.24) * (1-ease((u-bowRelease)/.055)) : 0
     const grip = gear?.rear ?? 0
     if (grip) {
-      const off = weaponPoint(main,angle,isBow ? -2 - bowDraw*15 : grip)
-      q = { ...q, rear: pointMix(q.rear,[off[0]-Math.round(q.root),off[1]],isBow ? .58+bowDraw*.42 : .95), rearDepth: 4.1 }
+      const off = weaponPoint(rawMain,angle,isBow ? -2 - bowDraw*15 : grip)
+      const reach = build.height*build.arms, chest = solveKnight(q).chest
+      const rear = [q.chest[0]+(off[0]-Math.round(q.root)-q.chest[0])/Math.sqrt(reach),
+        q.chest[1]+(off[1]-chest[1])/reach] as Point
+      q = { ...q, rear:pointMix(q.rear,rear,isBow ? .72+bowDraw*.28 : 1),rearDepth:4.8 }
     }
-    const off = handAt(q,1)
+    q = { ...q,view }
+    const main = handAt(q),off = handAt(q,1)
     const offStrike = gear?.grip === 'dual' && swings.some(([hit,wind,,,,,hand]) => hand === 1 && u >= hit-wind*.32 && u <= hit+.1)
     const offAngle = offStrike ? angle : gear?.grip === 'dual' ? -1.02 - angle*.86 : angle
     const mainAngle = offStrike ? -1.02-angle*.86 : angle
-    return { body:q, angle: mainAngle, offAngle, main, off, tip:weaponPoint(main,mainAngle,...strikePoint),offTip:weaponPoint(off,offAngle,...strikePoint),draw:bowDraw,shield }
+    return { body:q, angle: mainAngle, offAngle, main, off, tip:weaponPoint(main,mainAngle,...strikePoint,projection),offTip:weaponPoint(off,offAngle,...strikePoint,projection),draw:bowDraw,shield,projection }
   }
 }
 
@@ -205,6 +226,6 @@ export function blendStaged(from: StagedPose, to: StagedPose, progress: number):
   }
   const mainTip=tip(from.tip,to.tip,from.main,to.main,from.angle,to.angle,angle)
   const offTip=tip(from.offTip,to.offTip,from.off,to.off,from.offAngle,to.offAngle,offAngle)
-  return { body,main,off,angle,offAngle,draw:mix(from.draw,to.draw,amount),shield:amount<.5?from.shield:to.shield,
+  return { body,main,off,angle,offAngle,projection:mix(from.projection,to.projection,amount),draw:mix(from.draw,to.draw,amount),shield:amount<.5?from.shield:to.shield,
     tip:[main[0]+mainTip[0],main[1]+mainTip[1]],offTip:[off[0]+offTip[0],off[1]+offTip[1]] }
 }

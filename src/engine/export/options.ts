@@ -5,7 +5,7 @@ export const exportModes = {
   frames: 'Individual PNG frames ZIP', complete: 'Complete animation ZIP',
 } as const
 export const renderSets = {
-  combat: 'Full combat',character:'Character only',weapon:'Weapon only',spell:'Spell only',
+  combat: 'Full combat',character:'Character only',equipped:'Character and equipment',weapon:'Weapon only',spell:'Spell only',
   target:'Target reaction',ground:'Ground only',back:'Back effects',front:'Front effects',light:'Emissive light',
 } as const
 export type RenderSet = keyof typeof renderSets

@@ -64,9 +64,9 @@ export function gem(x: number, y: number, r: number, material: Material): Shape[
   return bevel(material, [x-r,y], [x-1,y-r*0.8], [x+r*0.54,y-r*0.56], [x+r,y], [x+1,y+r*0.8], [x-r*0.66,y+r*0.48])
 }
 
-export function drawGear(p: Painter, gear: Gear, hand: Point, angle: number, opacity: number, draw = 0, time = 0) {
+export function drawGear(p: Painter, gear: Gear, hand: Point, angle: number, opacity: number, draw = 0, time = 0, projection = 1) {
   const c=Math.cos(angle),s=Math.sin(angle)
-  const at = ([x,y]: Point): Point => [hand[0]+x*c-y*s,hand[1]+x*s+y*c]
+  const at = ([x,y]: Point): Point => [hand[0]+(x*c-y*s)*projection,hand[1]+x*s+y*c]
   if (gear.string) {
     const nock = at([-2 - 15 * draw, 0])
     for (const point of gear.string) stroke(p, at(point), nock, 0.54, '#e1c8b2', opacity)

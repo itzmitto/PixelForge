@@ -1,3 +1,4 @@
+import type { CharacterPreview, KnightId } from '../characters/knights.ts'
 import { findEntry,library } from '../effects/library.ts'
 import { appearanceParameters, identityAppearance } from '../engine/appearance.ts'
 import type { Appearance, AppearanceKey } from '../engine/appearance.ts'
@@ -40,6 +41,7 @@ export interface Clip {
   keys: Keyframe[]
 }
 export interface TrackSettings { id:Track; visible:boolean; enabled:boolean; collapsed:boolean }
+export interface CharacterSelection { id:KnightId; mode:CharacterPreview; facing:'left' | 'right' }
 export interface StudioDraft {
   effect: string
   combat?: CombatSettings

@@ -1,6 +1,7 @@
 import { findEntry } from '../effects/library.ts'
 import { animations } from '../characters/animations/catalog.ts'
-import { knights } from '../characters/knights.ts'
+import { armorChoices, bodyKeys } from '../characters/armor.ts'
+import { characterViews, knights } from '../characters/knights.ts'
 import { targets } from '../characters/targets.ts'
 import { arsenal } from '../weapons/catalog.ts'
 import { weaponTuning } from '../weapons/geometry.ts'
@@ -28,7 +29,8 @@ const numeric = {
   cameraX:[-128,128],cameraY:[-96,96],cameraZoom:[.25,3],gravity:[0,3],drag:[0,3],wind:[-100,100],turbulence:[0,3],
   projectileSpeed:[.55,2.4],particleSize:[.25,3],spread:[0,4],velocity:[0,4],cueCount:[.25,3],shake:[0,4],power:[0,4],shockwave:[0,3],radius:[.25,3],
 } as const
-const armorKeys = ['name','metal','cloth','visor','helmet','shoulder','cape','chest','gauntlets','boots','belt','visorLight']
+const armorRequired = ['name','metal','cloth','visor','helmet','shoulder','cape']
+const armorNumeric = ['shoulder','cape','chest','gauntlets','boots','visorLight']
 
 function combat(value: unknown,partial: boolean) {
   if (!object(value)) return false
@@ -37,11 +39,12 @@ function combat(value: unknown,partial: boolean) {
     if (v===undefined) return partial || key==='seed' || !Object.hasOwn(standardCombat,key)
     if (boolKeys.includes(key)) return flag(v)
     if (owns(key,numeric)) { const [min,max] = numeric[key as keyof typeof numeric];return number(v,min,max,['seed','stageWidth','stageHeight','groundY'].includes(key)) }
-    if (key==='knight') return owns(v,knights)
+    if (key==='knight' || key==='targetCharacter') return owns(v,knights)
     if (key==='target') return owns(v,targets)
     if (key==='weapon') return v==='auto' || v==='none' || owns(v,arsenal)
     if (key==='animation') return v==='action' || owns(v,animations)
     if (key==='element') return v==='original' || owns(v,statusPalette)
+    if (key==='view') return oneOf(v,characterViews)
     if (key==='facing') return oneOf(v,['left','right'])
     if (key==='poseRate') return oneOf(v,poseRates)
     if (key==='layers') return Array.isArray(v) && v.length<=sceneLayers.length && v.every(layer => oneOf(layer,sceneLayers))
@@ -53,12 +56,15 @@ function combat(value: unknown,partial: boolean) {
       if (k==='guardStyle') return oneOf(s,['original','swept','straight'])
       return k==='pommel' && oneOf(s,['original','knob','spike'])
     })
-    if (key==='armor') return object(v) && armorKeys.slice(0,7).every(k => Object.hasOwn(v,k)) && Object.entries(v).every(([k,s]) => {
+    if (key==='armor') return object(v) && armorRequired.every(k => Object.hasOwn(v,k)) && Object.entries(v).every(([k,s]) => {
       if (k==='metal' || k==='cloth') return Array.isArray(s) && s.length===5 && s.every(hex)
-      if (k==='visor' || k==='belt') return hex(s)
+      if (['visor','belt','trim','fabric','leather'].includes(k)) return hex(s)
       if (k==='name') return text(s,120)
-      if (k==='helmet') return oneOf(s,Object.values(knights).map(item => item.helmet))
-      return armorKeys.includes(k) && number(s,0,3)
+      if (owns(k,armorChoices)) return oneOf(s,armorChoices[k as keyof typeof armorChoices])
+      if (k==='helmetVisible') return flag(s)
+      if (k==='body') return object(s) && Object.entries(s).every(([key,v]) => oneOf(key,bodyKeys) && number(v,.55,key==='mass' ? 2 : 1.6))
+      if (['roughness','wear','damage'].includes(k)) return number(s,0,1)
+      return armorNumeric.includes(k) && number(s,0,3)
     })
     if (key==='targetTuning') return object(v) && Object.entries(v).every(([k,s]) => {
       if (k==='stance') return oneOf(s,['idle','blocking'])
